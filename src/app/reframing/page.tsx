@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState, useEffect } from "react";
@@ -68,10 +69,10 @@ export default function ReframingPage() {
   };
 
   // This function is responsible for making AI calls for the current step.
-  // For steps 2 & 3, it's called by useEffect. For steps 4 & 5, by handleNextStepButton (as an action).
   const processAiForCurrentStep = async () => {
     setState((prev) => ({ ...prev, isLoading: true, error: null }));
-    const { currentStep, userInputThought, catchResult, reflectResult, analyzeResult, flipResult, userValues } = state;
+    // Destructure all potentially relevant state variables here
+    const { currentStep, userInputThought, catchResult, reflectResult, analyzeResult, flipResult, userValues, tryResult } = state;
 
     try {
       if (currentStep === 2 && catchResult && !reflectResult) {
@@ -88,12 +89,12 @@ export default function ReframingPage() {
           reflectSummary: reflectResult.summary,
           analyzeSummary: analyzeResult.analysis,
         });
-        setState((prev) => ({ ...prev, flipResult: result, isLoading: false })); // Stay on step 4
-      } else if (currentStep === 5 && flipResult && !tryResult) {
+        setState((prev) => ({ ...prev, flipResult: result, isLoading: false })); 
+      } else if (currentStep === 5 && flipResult && !tryResult) { // Now tryResult is correctly in scope
         const result = await suggestAction({ reframedThought: flipResult.reframedThought });
-        setState((prev) => ({ ...prev, tryResult: result, isLoading: false })); // Stay on step 5
+        setState((prev) => ({ ...prev, tryResult: result, isLoading: false })); 
       } else {
-         setState((prev) => ({ ...prev, isLoading: false })); // Should not happen, but stop loading
+         setState((prev) => ({ ...prev, isLoading: false })); 
       }
     } catch (err) {
       handleError(err instanceof Error ? err.message : "An AI processing error occurred.", STEPS_CONFIG[currentStep - 1].name);
@@ -113,33 +114,26 @@ export default function ReframingPage() {
   const handleNextStepButton = () => {
     if (state.isLoading) return;
 
-    // Step 1 (Catch) has its own submit button. This is a fallback if main button is somehow used.
     if (state.currentStep === 1) {
       if (state.userInputThought && !state.catchResult) {
         handleThoughtSubmit(state.userInputThought);
       } else if (state.catchResult && state.currentStep < STEPS_CONFIG.length) {
-        // If catchResult is present, advance.
         setState(prev => ({ ...prev, currentStep: prev.currentStep + 1, error: null }));
       }
       return;
     }
 
-    // Action: Generate Reframed Thought (Step 4)
     if (state.currentStep === 4 && !state.flipResult) {
-      processAiForCurrentStep(); // Calls reframeThought, sets flipResult. Stays on step 4.
+      processAiForCurrentStep(); 
       return;
     }
 
-    // Action: Suggest Action (Step 5)
     if (state.currentStep === 5 && !state.tryResult && state.flipResult) {
-      processAiForCurrentStep(); // Calls suggestAction, sets tryResult. Stays on step 5.
+      processAiForCurrentStep(); 
       return;
     }
 
-    // Default "Next Step" button behavior: Advance to the next step number
-    // This applies if current step's data/action is complete.
     if (state.currentStep < STEPS_CONFIG.length) {
-      // Prerequisite checks for advancing (should be covered by isNextDisabled generally)
       if (state.currentStep === 2 && !state.reflectResult) {toast({title: "Data Missing", description: "Reflection data not loaded."}); return; }
       if (state.currentStep === 3 && !state.analyzeResult) {toast({title: "Data Missing", description: "Analysis data not loaded."}); return; }
       if (state.currentStep === 4 && !state.flipResult) {toast({title: "Action Needed", description: "Please generate reframed thought first."}); return; }
@@ -158,16 +152,17 @@ export default function ReframingPage() {
 
   const renderStepContent = () => {
     const { currentStep, isLoading, catchResult, reflectResult, analyzeResult, flipResult, tryResult, userValues } = state;
-    // Determine if loading is for the current step's primary AI data generation
     const isLoadingForCurrentStepData = isLoading && (
+      (currentStep === 1 && !catchResult) || //isLoading when submitting thought for Catch
       (currentStep === 2 && !reflectResult) ||
       (currentStep === 3 && !analyzeResult) ||
-      (currentStep === 4 && !flipResult) ||
-      (currentStep === 5 && !tryResult && flipResult)
+      (currentStep === 4 && !flipResult) || //isLoading when generating Flip
+      (currentStep === 5 && !tryResult && flipResult) //isLoading when generating Try
     );
 
     if (isLoadingForCurrentStepData) {
         let loadingText = `AI is working on Step ${currentStep}: ${STEPS_CONFIG[currentStep-1].name}...`;
+        if (currentStep === 1) loadingText = "Catching your thought...";
         if (currentStep === 2) loadingText = "Reflecting on emotions...";
         if (currentStep === 3) loadingText = "Analyzing patterns...";
         if (currentStep === 4) loadingText = "Generating reframed thought...";
@@ -180,22 +175,20 @@ export default function ReframingPage() {
         return <StepCatch onThoughtSubmit={handleThoughtSubmit} isLoading={isLoading && !catchResult} catchResult={catchResult} />;
       case 2:
         if (reflectResult) return <StepReflect reflectResult={reflectResult} />;
-        // useEffect should trigger AI call if reflectResult is null
-        return <LoadingSpinner text="Preparing reflection step..." />; // Fallback if useEffect hasn't kicked in
+        return <LoadingSpinner text="Preparing reflection step..." />; 
       case 3:
         if (analyzeResult) return <StepAnalyze analyzeResult={analyzeResult} />;
         return <LoadingSpinner text="Preparing analysis step..." />;
       case 4:
         return <StepFlip 
-                  flipResult={flipResult} // Pass null if not generated yet
+                  flipResult={flipResult} 
                   userValues={userValues} 
                   onUserValuesChange={handleUserValuesChange}
-                  isProcessingNextStep={isLoading && !flipResult} // True if AI for Flip is running
+                  isProcessingNextStep={isLoading && !flipResult}
                />;
       case 5:
         if (tryResult) return <StepTry tryResult={tryResult} />;
-        // If flipResult exists, user can proceed to generate tryResult via button
-        if (flipResult) return <div className="text-center p-4 text-muted-foreground">Click "Suggest Action" to get a new behavior.</div>;
+        if (flipResult) return <div className="text-center p-4 text-muted-foreground">Click "Suggest Action" below to get a new behavior.</div>;
         return <LoadingSpinner text="Preparing try step..." />;
       default:
         return <p>Unknown step.</p>;
@@ -217,20 +210,25 @@ export default function ReframingPage() {
   const isActionButton = (state.currentStep === 4 && !state.flipResult) || (state.currentStep === 5 && !state.tryResult && state.flipResult);
 
   const isNextDisabled = state.isLoading || (
-    !isActionButton && ( // Navigation disabling rules only if it's a "Next Step" button
-      (state.currentStep === 1 && !state.catchResult) || // Cannot navigate from step 1 if catchResult is missing
-      (state.currentStep === 2 && !state.reflectResult) || // Cannot navigate from step 2 if reflectResult is missing
-      (state.currentStep === 3 && !state.analyzeResult) || // Cannot navigate from step 3 if analyzeResult is missing
-      (state.currentStep === 4 && !state.flipResult) || // Cannot navigate from step 4 if flipResult is missing
-      (state.currentStep === STEPS_CONFIG.length && state.tryResult) // Final step, action done, next is irrelevant
-    )
+    (state.currentStep === 1 && !state.catchResult && !state.userInputThought.trim()) || // Step 1: disable if no input for submit, or no result for next
+    (!isActionButton && ( // Navigation disabling rules only if it's a "Next Step" button
+      (state.currentStep === 1 && !state.catchResult) || 
+      (state.currentStep === 2 && !state.reflectResult) || 
+      (state.currentStep === 3 && !state.analyzeResult) || 
+      (state.currentStep === 4 && !state.flipResult) || 
+      (state.currentStep === STEPS_CONFIG.length && state.tryResult) 
+    ))
   );
 
   const showNextButton = !(state.currentStep === 1 && !state.catchResult) && 
                          !(state.currentStep === STEPS_CONFIG.length && state.tryResult);
 
   let buttonText = "Next Step";
-  if (state.isLoading) {
+  if (state.isLoading && ( // only show processing if it's for an action button or initial data load
+      (state.currentStep === 1 && !state.catchResult) ||
+      (state.currentStep === 4 && !state.flipResult) ||
+      (state.currentStep === 5 && !state.tryResult && state.flipResult)
+  )) {
     buttonText = "Processing...";
   } else if (state.currentStep === 4 && !state.flipResult) {
     buttonText = "Generate Reframed Thought";
@@ -263,7 +261,7 @@ export default function ReframingPage() {
         {showNextButton && (
           <Button onClick={handleNextStepButton} disabled={isNextDisabled}>
             {buttonText}
-            {(buttonText === "Next Step" || buttonText === "Generate Reframed Thought" || buttonText === "Suggest Action") && !state.isLoading && (
+            {(buttonText === "Next Step" || buttonText === "Generate Reframed Thought" || buttonText === "Suggest Action") && !(state.isLoading && isActionButton) && (
               <ChevronRight className="ml-2 h-4 w-4" />
             )}
           </Button>
@@ -281,4 +279,3 @@ export default function ReframingPage() {
     </div>
   );
 }
-
