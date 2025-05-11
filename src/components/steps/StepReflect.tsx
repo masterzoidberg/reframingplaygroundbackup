@@ -2,7 +2,6 @@
 
 import type { EmotionalReflectionOutput } from "@/ai/flows/emotional-reflection";
 import AiOutputCard from "@/components/AiOutputCard";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Lightbulb } from "lucide-react";
 
@@ -12,17 +11,17 @@ interface StepReflectProps {
 
 export default function StepReflect({ reflectResult }: StepReflectProps) {
   return (
-    <Card className="w-full shadow-lg">
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2 text-2xl text-primary">
+    <div className="w-full"> {/* Removed Card to be consistent with page structure */}
+       <div className="text-center mb-6">
+        <h2 className="flex items-center justify-center gap-2 text-2xl font-semibold text-primary">
           <Lightbulb className="w-7 h-7" />
           Step 2: Reflect on Emotions & Rules
-        </CardTitle>
-        <CardDescription>
+        </h2>
+        <p className="text-muted-foreground">
           The AI has analyzed the emotions and underlying rules in your thought.
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-6">
+        </p>
+      </div>
+      <div className="space-y-6">
         <AiOutputCard title="Emotional Reflection" icon={Lightbulb}>
           <div className="space-y-4">
             <div>
@@ -57,7 +56,8 @@ export default function StepReflect({ reflectResult }: StepReflectProps) {
             </div>
           </div>
         </AiOutputCard>
-      </CardContent>
-    </Card>
+      </div>
+    </div>
   );
 }
+

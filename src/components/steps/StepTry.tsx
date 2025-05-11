@@ -2,7 +2,6 @@
 
 import type { SuggestActionOutput } from "@/ai/flows/action-suggestion";
 import AiOutputCard from "@/components/AiOutputCard";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { CheckSquare } from "lucide-react";
 
 interface StepTryProps {
@@ -11,21 +10,22 @@ interface StepTryProps {
 
 export default function StepTry({ tryResult }: StepTryProps) {
   return (
-    <Card className="w-full shadow-lg">
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2 text-2xl text-primary">
+    <div className="w-full"> {/* Removed Card to be consistent with page structure */}
+      <div className="text-center mb-6">
+        <h2 className="flex items-center justify-center gap-2 text-2xl font-semibold text-primary">
           <CheckSquare className="w-7 h-7" />
           Step 5: Try a New Action
-        </CardTitle>
-        <CardDescription>
+        </h2>
+        <p className="text-muted-foreground">
           Based on your reframed thought, the AI suggests a grounded next action or anchor behavior.
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
+        </p>
+      </div>
+      <div>
         <AiOutputCard title="Suggested Action" icon={CheckSquare}>
           <p className="text-lg whitespace-pre-wrap">{tryResult.action}</p>
         </AiOutputCard>
-      </CardContent>
-    </Card>
+      </div>
+    </div>
   );
 }
+
