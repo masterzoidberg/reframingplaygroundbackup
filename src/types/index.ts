@@ -1,6 +1,5 @@
 
 import type { CatchThoughtOutput } from "@/ai/flows/thought-catching";
-import type { EmotionalReflectionOutput } from "@/ai/flows/emotional-reflection";
 // No longer directly import CognitiveAnalysisOutput if its structure changes significantly,
 // instead, define it based on the new expected structure.
 // import type { CognitiveAnalysisOutput as OldCognitiveAnalysisOutput } from "@/ai/flows/cognitive-analysis";
@@ -30,12 +29,23 @@ export interface SuggestActionOutput {
   actions: string[];
 }
 
+export interface EditableBelief {
+  id: string;
+  text: string;
+}
+
+export interface EmotionalReflectionOutput {
+  emotions: string[];
+  underlyingRules: EditableBelief[]; // Updated from string[]
+  summary: string;
+}
+
 export interface ReframingState {
   currentStep: number;
   userInputThought: string;
   userValues: string; 
   catchResult: CatchThoughtOutput | null;
-  reflectResult: EmotionalReflectionOutput | null;
+  reflectResult: EmotionalReflectionOutput | null; // Type now uses EditableBelief
   analyzeResult: CognitiveAnalysisOutput | null; 
   flipResult: ReframeThoughtOutput | null;
   tryResult: SuggestActionOutput | null; // Updated type
@@ -44,3 +54,4 @@ export interface ReframingState {
 }
 
 export type AiStepFunction<Input, Output> = (input: Input) => Promise<Output>;
+

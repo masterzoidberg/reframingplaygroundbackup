@@ -8,7 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
-import { RotateCw, CheckCircle, Circle, PlusCircle } from "lucide-react";
+import { RotateCw, CheckCircle, Circle, PlusCircle, Wand2 } from "lucide-react";
 import type { ChangeEvent, KeyboardEvent } from "react";
 import { useState, useEffect } from "react";
 import LoadingSpinner from "@/components/LoadingSpinner";
@@ -80,10 +80,11 @@ interface StepFlipProps {
   flipResult: ReframeThoughtOutput | null;
   userValues: string;
   onUserValuesChange: (values: string) => void;
-  isProcessingNextStep: boolean; 
+  isProcessingFlip: boolean; 
+  onGenerateReframedThought: () => void;
 }
 
-export default function StepFlip({ flipResult, userValues, onUserValuesChange, isProcessingNextStep }: StepFlipProps) {
+export default function StepFlip({ flipResult, userValues, onUserValuesChange, isProcessingFlip, onGenerateReframedThought }: StepFlipProps) {
   const { toast } = useToast();
   const [showCustomValueSelector, setShowCustomValueSelector] = useState(false);
   const [selectedValues, setSelectedValues] = useState<string[]>([]);
@@ -122,7 +123,7 @@ export default function StepFlip({ flipResult, userValues, onUserValuesChange, i
   };
 
   const handleValueCardClick = (valueName: string) => {
-    if (isSelectionDisabled) return;
+    if (isProcessingFlip) return;
 
     const newSelectedValues = selectedValues.includes(valueName)
       ? selectedValues.filter(v => v !== valueName)
@@ -144,7 +145,7 @@ export default function StepFlip({ flipResult, userValues, onUserValuesChange, i
   };
 
   const handleAddCustomValue = () => {
-    if (isSelectionDisabled) return;
+    if (isProcessingFlip) return;
     const trimmedCustomValue = customValueToAdd.trim();
     if (trimmedCustomValue) {
       if (selectedValues.length >= MAX_SELECTED_VALUES) {
@@ -175,9 +176,7 @@ export default function StepFlip({ flipResult, userValues, onUserValuesChange, i
     setCurrentPage((prevPage) => (prevPage + 1) % totalPages);
   };
   
-  // Selection is disabled ONLY if the "Flip" AI is currently processing.
-  // User should be able to change values even if flipResult exists, to re-trigger the AI.
-  const isSelectionDisabled = isProcessingNextStep;
+  const isSelectionDisabled = isProcessingFlip;
 
   return (
     <div className="w-full">
@@ -204,7 +203,7 @@ export default function StepFlip({ flipResult, userValues, onUserValuesChange, i
               disabled={isSelectionDisabled}
             />
             <p className="text-xs text-muted-foreground">
-              Enter your values directly, or click below to choose from a list. If blank, general positive principles will be used.
+              Enter your values directly, or click below to choose from a list. If blank, general positive principles will be used. Max {MAX_SELECTED_VALUES} values.
             </p>
             <Button variant="link" onClick={handleToggleCustomSelector} disabled={isSelectionDisabled} className="p-0 h-auto text-primary">
               Choose from a List of Core Values
@@ -294,8 +293,26 @@ export default function StepFlip({ flipResult, userValues, onUserValuesChange, i
              )}
           </div>
         )}
+        
+        <div className="pt-4 text-center">
+          <Button 
+            onClick={onGenerateReframedThought} 
+            disabled={isProcessingFlip}
+            size="lg"
+            className="bg-accent hover:bg-accent/90 text-accent-foreground"
+          >
+            {isProcessingFlip ? (
+              <LoadingSpinner text="Generating..." />
+            ) : (
+              <>
+                <Wand2 className="mr-2 h-5 w-5" />
+                {flipResult ? "Re-generate Reframed Thought" : "Generate Reframed Thought"}
+              </>
+            )}
+          </Button>
+        </div>
 
-        {isProcessingNextStep && <LoadingSpinner text="AI is generating a reframed thought..." />}
+        {isProcessingFlip && !flipResult && <LoadingSpinner text="AI is generating a reframed thought..." />}
 
         {flipResult && (
           <AiOutputCard title="Reframed Thought" icon={RotateCw} className="mt-6">
@@ -308,14 +325,12 @@ export default function StepFlip({ flipResult, userValues, onUserValuesChange, i
             )}
           </AiOutputCard>
         )}
-        {!flipResult && !isProcessingNextStep && (
+        {!flipResult && !isProcessingFlip && (
           <div className="text-center text-muted-foreground p-4 border border-dashed rounded-md">
-            Select your values (optional) and then click "Generate Reframed Thought" below to proceed.
+            Select your values (optional) and then click "Generate ReframedThought" above to proceed.
           </div>
         )}
       </div>
     </div>
   );
 }
-
-    

@@ -1,3 +1,4 @@
+
 'use server';
 
 import {ai} from '@/ai/genkit';
@@ -10,7 +11,7 @@ export type CognitiveAnalysisInput = z.infer<typeof CognitiveAnalysisInputSchema
 
 const CognitiveDistortionDetailSchema = z.object({
   name: z.string().describe("Name of the cognitive distortion, fallacy, or bias identified."),
-  explanation: z.string().describe("Explanation of how it applies to the user's thought.")
+  explanation: z.string().describe("Explanation of how it applies to the individual's thought.")
 });
 
 const CognitiveAnalysisOutputSchema = z.object({
@@ -34,11 +35,13 @@ Analyze the following thought for cognitive distortions, logical fallacies, and 
 Thought: {{{thought}}}
 
 Provide a brief overall summary or introductory sentence for your analysis.
-Then, for each distinct cognitive distortion, logical fallacy, or bias you identify, provide its name and a concise explanation of how it applies to the thought.
+Then, for each distinct cognitive distortion, logical fallacy, or bias you identify, provide its name and a concise explanation of how it applies to the thought provided.
 If no specific distortions are clearly identifiable, the distortions list can be empty, but still provide a general summary.
 
+Refer to the person experiencing the thought as "the individual" or "this person," or by describing "the thought" itself, rather than using "the user."
+
 Structure your response strictly as a JSON object with a 'summary' (string) and a 'distortions' (array of objects, where each object has 'name' and 'explanation' string fields).
-Example of a distortion object: {"name": "Hindsight Bias", "explanation": "Judging past actions based on current knowledge."}
+Example of a distortion object: {"name": "Hindsight Bias", "explanation": "Judging past actions based on current knowledge of the outcome."}
 `,
 });
 
