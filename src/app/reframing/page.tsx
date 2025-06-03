@@ -23,7 +23,7 @@ import { useToast } from "@/hooks/use-toast";
 const initialReframingState: ReframingState = {
   currentStep: 1,
   userInputThought: "",
-  userValues: "", // Start with empty, AI will use general if not provided or user selects this option
+  userValues: "", 
   catchResult: null,
   reflectResult: null,
   analyzeResult: null,
@@ -82,10 +82,10 @@ export default function ReframingPage() {
       } else if (currentStep === 4 && analyzeResult && catchResult && reflectResult && !flipResult) {
         const result = await reframeThought({
           originalThought: userInputThought,
-          userValues: userValues, // Pass the string of values
+          userValues: userValues,
           catchSummary: catchResult.summary,
           reflectSummary: reflectResult.summary,
-          analyzeSummary: analyzeResult.analysis,
+          analyzeSummary: analyzeResult.summary, // Corrected to use analyzeResult.summary
         });
         setState((prev) => ({ ...prev, flipResult: result, isLoading: false })); 
       } else if (currentStep === 5 && flipResult && !state.tryResult) { 
@@ -100,7 +100,7 @@ export default function ReframingPage() {
   };
   
   const handleUserValuesChange = (values: string) => {
-    setState(prev => ({ ...prev, userValues: values, flipResult: null })); // Reset flipResult if values change
+    setState(prev => ({ ...prev, userValues: values, flipResult: null })); 
   };
 
   const handlePreviousStep = () => {
