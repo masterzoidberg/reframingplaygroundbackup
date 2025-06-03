@@ -56,11 +56,14 @@ const ALL_CORE_VALUES_UNSORTED: CoreValue[] = [
   { name: "Professionalism", definition: "Exhibiting competence and reliability" },
   { name: "Purpose", definition: "Acting with clear, meaningful direction" },
   { name: "Quality", definition: "Maintaining high standards of work" },
+  { name: "Reliability", definition: "Being dependable; delivering on promises without fluctuation" },
   { name: "Respect", definition: "Honoring others’ dignity and rights" },
   { name: "Responsibility", definition: "Meeting obligations and duties" },
   { name: "Resilience", definition: "Recovering quickly from setbacks" },
+  { name: "Security", definition: "Ensuring safety and protection from harm or uncertainty" },
   { name: "Service", definition: "Contributing to others’ wellbeing" },
   { name: "Simplicity", definition: "Favoring straightforward, uncluttered approaches" },
+  { name: "Stability", definition: "Providing steady, predictable support and continuity" },
   { name: "Sustainability", definition: "Meeting needs without harming the future" },
   { name: "Teamwork", definition: "Collaborating effectively toward shared goals" },
   { name: "Transparency", definition: "Operating with openness and clarity" },
@@ -77,7 +80,7 @@ interface StepFlipProps {
   flipResult: ReframeThoughtOutput | null;
   userValues: string;
   onUserValuesChange: (values: string) => void;
-  isProcessingNextStep: boolean;
+  isProcessingNextStep: boolean; // This prop reflects if AI is currently processing the "Flip" operation
 }
 
 export default function StepFlip({ flipResult, userValues, onUserValuesChange, isProcessingNextStep }: StepFlipProps) {
@@ -94,12 +97,11 @@ export default function StepFlip({ flipResult, userValues, onUserValuesChange, i
     if (JSON.stringify(propValues) !== JSON.stringify(selectedValues)) {
         setSelectedValues(propValues);
     }
-    // Keep localUserValuesInput in sync with userValues prop, especially on initial load or external changes
     if (userValues !== localUserValuesInput) {
         setLocalUserValuesInput(userValues);
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [userValues]); // Removed selectedValues and showCustomValueSelector from deps to avoid loops with localUserValuesInput
+  }, [userValues]);
 
   const updateParentUserValues = (newValuesArray: string[]) => {
     const newValuesString = newValuesArray.join(', ');
@@ -111,19 +113,16 @@ export default function StepFlip({ flipResult, userValues, onUserValuesChange, i
   const handleToggleCustomSelector = () => {
     const newShowCustom = !showCustomValueSelector;
     setShowCustomValueSelector(newShowCustom);
-    // When switching, ensure the current state of selected values (from list or manual input) is preserved
-    if (newShowCustom) { // Switched TO list view
-        // Parse localUserValuesInput to update selectedValues from manual input
+    if (newShowCustom) { 
         const valuesFromManualInput = localUserValuesInput.split(',').map(v => v.trim()).filter(v => v);
         setSelectedValues(valuesFromManualInput.slice(0, MAX_SELECTED_VALUES));
-    } else { // Switched TO manual input view
-        // Ensure localUserValuesInput reflects the currently selected values from the list
+    } else { 
         setLocalUserValuesInput(selectedValues.join(', '));
     }
   };
 
   const handleValueCardClick = (valueName: string) => {
-    if (flipResult) return;
+    if (isSelectionDisabled) return;
 
     const newSelectedValues = selectedValues.includes(valueName)
       ? selectedValues.filter(v => v !== valueName)
@@ -139,14 +138,13 @@ export default function StepFlip({ flipResult, userValues, onUserValuesChange, i
   const handleManualUserValuesInputChange = (event: ChangeEvent<HTMLInputElement>) => {
     const newInputValue = event.target.value;
     setLocalUserValuesInput(newInputValue);
-    onUserValuesChange(newInputValue); // Directly update parent
-    // Optionally, try to sync selectedValues if typed values match predefined ones
+    onUserValuesChange(newInputValue); 
     const potentialSelected = newInputValue.split(',').map(v => v.trim()).filter(v => v);
     setSelectedValues(potentialSelected.slice(0,MAX_SELECTED_VALUES));
   };
 
   const handleAddCustomValue = () => {
-    if (flipResult || isSelectionDisabled) return;
+    if (isSelectionDisabled) return;
     const trimmedCustomValue = customValueToAdd.trim();
     if (trimmedCustomValue) {
       if (selectedValues.length >= MAX_SELECTED_VALUES) {
@@ -171,11 +169,13 @@ export default function StepFlip({ flipResult, userValues, onUserValuesChange, i
   };
 
   const paginatedValues = ALL_CORE_VALUES.slice(currentPage * VALUES_PER_PAGE, (currentPage + 1) * VALUES_PER_PAGE);
+  const totalPages = Math.ceil(ALL_CORE_VALUES.length / VALUES_PER_PAGE);
 
   const handleShowMoreValues = () => {
-    setCurrentPage((prevPage) => (prevPage + 1) % Math.ceil(ALL_CORE_VALUES.length / VALUES_PER_PAGE));
+    setCurrentPage((prevPage) => (prevPage + 1) % totalPages);
   };
   
+  // Selection is disabled if the "Flip" AI is processing OR if flipResult already exists (meaning this step's main AI part is done)
   const isSelectionDisabled = isProcessingNextStep || !!flipResult;
 
   return (
@@ -243,10 +243,10 @@ export default function StepFlip({ flipResult, userValues, onUserValuesChange, i
                 </Card>
               ))}
             </div>
-            { ALL_CORE_VALUES.length > VALUES_PER_PAGE && (
+            { ALL_CORE_VALUES.length > VALUES_PER_PAGE && totalPages > 1 && (
                 <div className="flex justify-center">
                     <Button variant="outline" onClick={handleShowMoreValues} disabled={isSelectionDisabled}>
-                        Show More Values ({currentPage + 1} / {Math.ceil(ALL_CORE_VALUES.length / VALUES_PER_PAGE)})
+                        Show More Values ({currentPage + 1} / {totalPages})
                     </Button>
                 </div>
             )}
@@ -294,14 +294,14 @@ export default function StepFlip({ flipResult, userValues, onUserValuesChange, i
           </div>
         )}
 
-        {isProcessingNextStep && !flipResult && <LoadingSpinner text="AI is generating a reframed thought..." />}
+        {isProcessingNextStep && <LoadingSpinner text="AI is generating a reframed thought..." />}
 
         {flipResult && (
           <AiOutputCard title="Reframed Thought" icon={RotateCw} className="mt-6">
             <p className="text-lg font-semibold mb-2 whitespace-pre-wrap">{flipResult.reframedThought}</p>
-            {flipResult.nextAction && (
+            {flipResult.nextAction && ( // This is the initial action from flip, not the final list from "Try"
                  <div>
-                    <h4 className="font-semibold mt-4 mb-1 text-foreground/90">Initial Suggested Action:</h4>
+                    <h4 className="font-semibold mt-4 mb-1 text-foreground/90">Initial AI Suggestion for Action:</h4>
                     <p className="text-sm whitespace-pre-wrap">{flipResult.nextAction}</p>
                 </div>
             )}

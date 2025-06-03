@@ -1,7 +1,7 @@
 
 "use client";
 
-import type { ReframingState } from "@/types";
+import type { ReframingState, SuggestActionOutput } from "@/types";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -120,7 +120,6 @@ export default function ReframingSummary({ state, onDownload, onOpenInNewTab }: 
             </div>
           </section>
 
-
           {flipResult && (
             <section>
               <h3 className="flex items-center gap-2 text-xl font-semibold mb-2 text-accent-foreground"><Sparkles className="w-5 h-5 text-accent"/>Reframed Thought</h3>
@@ -128,10 +127,16 @@ export default function ReframingSummary({ state, onDownload, onOpenInNewTab }: 
             </section>
           )}
           
-          {tryResult && (
+          {tryResult && tryResult.actions && tryResult.actions.length > 0 && (
             <section>
-              <h3 className="flex items-center gap-2 text-xl font-semibold mb-2 text-accent-foreground"><Target className="w-5 h-5 text-accent"/>Suggested Action</h3>
-              <p className="whitespace-pre-wrap p-3 bg-secondary/10 text-secondary-foreground rounded-md">{tryResult.action}</p>
+              <h3 className="flex items-center gap-2 text-xl font-semibold mb-2 text-accent-foreground"><Target className="w-5 h-5 text-accent"/>Suggested Actions</h3>
+              <div className="p-3 bg-secondary/20 text-secondary rounded-md"> {/* Changed background and text for better contrast */}
+                <ul className="list-disc list-inside space-y-1">
+                  {tryResult.actions.map((action, idx) => (
+                    <li key={idx} className="whitespace-pre-wrap">{action}</li>
+                  ))}
+                </ul>
+              </div>
             </section>
           )}
 

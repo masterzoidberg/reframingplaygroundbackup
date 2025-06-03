@@ -1,10 +1,12 @@
+
 import type { CatchThoughtOutput } from "@/ai/flows/thought-catching";
 import type { EmotionalReflectionOutput } from "@/ai/flows/emotional-reflection";
 // No longer directly import CognitiveAnalysisOutput if its structure changes significantly,
 // instead, define it based on the new expected structure.
 // import type { CognitiveAnalysisOutput as OldCognitiveAnalysisOutput } from "@/ai/flows/cognitive-analysis";
 import type { ReframeThoughtOutput } from "@/ai/flows/thought-reframing";
-import type { SuggestActionOutput } from "@/ai/flows/action-suggestion";
+// Updated import for SuggestActionOutput
+import type { SuggestActionOutput as ActionSuggestionFlowOutput } from "@/ai/flows/action-suggestion";
 
 export interface ReframingStep {
   id: number;
@@ -23,15 +25,20 @@ export interface CognitiveAnalysisOutput {
   distortions: CognitiveDistortionDetail[];
 }
 
+// Updated SuggestActionOutput to match the flow's new structure
+export interface SuggestActionOutput {
+  actions: string[];
+}
+
 export interface ReframingState {
   currentStep: number;
   userInputThought: string;
   userValues: string; 
   catchResult: CatchThoughtOutput | null;
   reflectResult: EmotionalReflectionOutput | null;
-  analyzeResult: CognitiveAnalysisOutput | null; // Updated type
+  analyzeResult: CognitiveAnalysisOutput | null; 
   flipResult: ReframeThoughtOutput | null;
-  tryResult: SuggestActionOutput | null;
+  tryResult: SuggestActionOutput | null; // Updated type
   isLoading: boolean;
   error: string | null;
 }

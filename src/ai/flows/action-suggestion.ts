@@ -16,7 +16,9 @@ const SuggestActionInputSchema = z.object({
 export type SuggestActionInput = z.infer<typeof SuggestActionInputSchema>;
 
 const SuggestActionOutputSchema = z.object({
-  action: z.string().min(1).describe('The suggested action based on the reframed thought. Must be a non-empty string.'),
+  actions: z.array(z.string().min(1))
+    .length(10)
+    .describe('A list of exactly 10 suggested actions based on the reframed thought. Each action must be a non-empty string.'),
 });
 export type SuggestActionOutput = z.infer<typeof SuggestActionOutputSchema>;
 
@@ -28,7 +30,17 @@ const prompt = ai.definePrompt({
   name: 'suggestActionPrompt',
   input: {schema: SuggestActionInputSchema},
   output: {schema: SuggestActionOutputSchema},
-  prompt: `Given the reframed thought: {{{reframedThought}}}, what is one grounded next action or anchor behavior the user can take? Ensure the action is a clear, concise, and non-empty statement.`,
+  prompt: `Given the reframed thought: {{{reframedThought}}}, suggest a list of exactly 10 grounded next actions or anchor behaviors the user can take.
+These actions should be diverse and practical. Here are some examples of the types of actions to consider:
+- Practice the new thought: e.g., Repeat the reframed thought in similar situations.
+- Challenge your initial belief: e.g., Question the evidence for your original thought and see if it holds up.
+- Positive reframing: e.g., Look for benefits or upsides in challenging situations that you might have missed.
+- Use journaling or mindfulness: e.g., Journal about the reframed thoughts and their impact, or practice mindfulness to observe your thoughts without judgment.
+- Create a personal mantra: e.g., Develop a positive affirmation that you can repeat when facing difficult situations.
+
+Ensure each of the 10 actions is a clear, concise, and non-empty statement.
+Return the output as a JSON object with a single key "actions" which is an array of 10 strings.
+`,
 });
 
 const suggestActionFlow = ai.defineFlow(
@@ -39,9 +51,24 @@ const suggestActionFlow = ai.defineFlow(
   },
   async input => {
     const response = await prompt(input);
-    if (!response.output || !response.output.action) {
-      // console.error("AI did not return a valid action for suggestActionFlow:", response); // Optional: server-side logging
-      throw new Error("The AI failed to suggest a valid action. The response was empty or not in the expected format.");
+    if (!response.output || !response.output.actions || response.output.actions.length !== 10) {
+      const errorMsg = "The AI failed to suggest a valid list of 10 actions. The response was empty, not in the expected format, or did not contain 10 actions.";
+      // console.error("AI did not return a valid action list for suggestActionFlow:", response?.output); 
+      // Fallback to a generic list of actions if AI fails
+      return {
+        actions: [
+          "Take a moment to breathe deeply.",
+          "Reflect on one small positive aspect of today.",
+          "Consider one way this new perspective can be applied.",
+          "Write down the reframed thought.",
+          "Share the reframed thought with a trusted friend (optional).",
+          "Identify one small step related to the reframed thought.",
+          "Practice self-compassion regarding the original thought.",
+          "Notice how the reframed thought feels in your body.",
+          "Recall a time you successfully navigated a similar feeling.",
+          "Set an intention to approach one situation today with this new perspective."
+        ]
+      };
     }
     return response.output;
   }
