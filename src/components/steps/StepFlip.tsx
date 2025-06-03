@@ -38,7 +38,7 @@ const ALL_CORE_VALUES: CoreValue[] = [
   { name: "Adventure", definition: "Willingness to take risks and try new experiences." }
 ];
 
-const VALUES_PER_PAGE = 4;
+const VALUES_PER_PAGE = 8; // Changed from 4 to 8
 const MAX_SELECTED_VALUES = 8;
 
 interface StepFlipProps {
@@ -180,11 +180,13 @@ export default function StepFlip({ flipResult, userValues, onUserValuesChange, i
                 </Card>
               ))}
             </div>
-            <div className="flex justify-center">
-              <Button variant="outline" onClick={handleShowMoreValues} disabled={isSelectionDisabled}>
-                Show More Values
-              </Button>
-            </div>
+            { ALL_CORE_VALUES.length > VALUES_PER_PAGE && (
+                <div className="flex justify-center">
+                    <Button variant="outline" onClick={handleShowMoreValues} disabled={isSelectionDisabled}>
+                        Show More Values
+                    </Button>
+                </div>
+            )}
             {selectedValues.length > 0 && (
               <div>
                 <h4 className="text-sm font-medium mb-2">Selected values ({selectedValues.length}/{MAX_SELECTED_VALUES}):</h4>
@@ -233,3 +235,4 @@ export default function StepFlip({ flipResult, userValues, onUserValuesChange, i
     </div>
   );
 }
+
