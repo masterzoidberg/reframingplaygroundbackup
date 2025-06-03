@@ -1,3 +1,4 @@
+
 "use client";
 
 import type { CognitiveAnalysisOutput } from "@/ai/flows/cognitive-analysis";
@@ -22,10 +23,9 @@ export default function StepAnalyze({ analyzeResult }: StepAnalyzeProps) {
       </div>
       <div>
         <AiOutputCard title="Cognitive Analysis" icon={SearchCheck}>
-          <p className="text-sm whitespace-pre-wrap">{analyzeResult.analysis}</p>
+          <p className="text-sm whitespace-pre-wrap">This should be formatted but not in markdown</p>
         </AiOutputCard>
       </div>
     </div>
   );
 }
-
