@@ -67,7 +67,8 @@ export default function ReframingPage() {
       isLoading: true, 
       error: null, 
       userInputThought: thought,
-      catchResult: null, // Clear catch result to ensure it's re-fetched
+      // Clear all subsequent results if a new thought is submitted or an existing one is edited
+      catchResult: null, 
       reflectResult: null,
       analyzeResult: null,
       flipResult: null,
@@ -106,13 +107,17 @@ export default function ReframingPage() {
           userValues: userValues,
           catchSummary: catchResult.summary,
           reflectSummary: reflectResult.summary, 
-          analyzeSummary: analyzeResult.summary, // Ensure this uses the summary from the structured analyzeResult
+          analyzeSummary: analyzeResult.summary, 
         };
-        const result = await reframeThought(reframeInput);
-        setState((prev) => ({ ...prev, flipResult: result, isLoading: false, currentStep: 5 })); // Auto-advance to step 5 for AI processing
+        const result_flip = await reframeThought(reframeInput);
+        setState((prev) => ({ ...prev, flipResult: result_flip, isLoading: false, currentStep: 5 })); 
+        // Auto-trigger action suggestion after flip
+        // Note: We need to use result_flip here directly as state update is async
+        // This also means isLoading will be true again for the "try" step processing in useEffect or next call
       } else if (currentStep === 5 && flipResult && !state.tryResult) { 
-        const result = await suggestAction({ reframedThought: flipResult.reframedThought });
-        setState((prev) => ({ ...prev, tryResult: result, isLoading: false })); 
+        // This is typically called from useEffect after flipResult is set
+        const result_try = await suggestAction({ reframedThought: flipResult.reframedThought });
+        setState((prev) => ({ ...prev, tryResult: result_try, isLoading: false })); 
       } else {
          setState((prev) => ({ ...prev, isLoading: false })); 
       }
@@ -122,13 +127,24 @@ export default function ReframingPage() {
   };
   
   const handleUserValuesChange = (values: string) => {
-    setState(prev => ({ ...prev, userValues: values, flipResult: null, tryResult: null })); 
+    setState(prev => {
+      const hasValuesChanged = prev.userValues !== values;
+      return {
+        ...prev,
+        userValues: values,
+        // If user values change and we already had a flip/try result, clear them
+        // so the user must re-generate the reframed thought.
+        flipResult: hasValuesChanged && prev.flipResult ? null : prev.flipResult,
+        tryResult: hasValuesChanged && prev.tryResult ? null : prev.tryResult,
+      };
+    });
   };
   
   const handleEditThoughtRequest = () => {
     setState(prev => ({
       ...prev,
       currentStep: 1,
+      // Clear all AI-generated results as the core input is changing
       catchResult: null,
       reflectResult: null,
       analyzeResult: null,
@@ -136,7 +152,7 @@ export default function ReframingPage() {
       tryResult: null,
       isLoading: false,
       error: null,
-      viewingSummary: false,
+      viewingSummary: false, // Exit summary view if active
     }));
   };
 
@@ -153,32 +169,38 @@ export default function ReframingPage() {
  const handleNextStepButton = () => {
     if (state.isLoading) return;
 
-    // Handle Step 1: Submit thought if not already caught (this button means "Next" after catch)
     if (state.currentStep === 1) {
-      if (state.catchResult) { // Thought already caught, just advance
+      if (state.catchResult) { 
         setState(prev => ({ ...prev, currentStep: prev.currentStep + 1, error: null }));
-      } else if (!state.userInputThought.trim()) { // No thought entered and "Next" somehow clicked
+      } else if (!state.userInputThought.trim()) { 
         toast({ title: "Input Required", description: "Please enter a thought to catch." });
       }
-      // If userInputThought is present but no catchResult, the main button is "Catch Thought" which calls handleThoughtSubmit.
-      // So, this "Next" button logic for step 1 mostly handles advancing if catchResult is present.
       return;
     }
 
-    // Handle Step 4: "Generate Reframed Thought" if flipResult doesn't exist
     if (state.currentStep === 4 && !state.flipResult) {
-      processAiForCurrentStep(); // This triggers flip and then try
+      processAiForCurrentStep(); // This triggers flip AI processing
+      return;
+    }
+    
+    // Advancing from step 4 to 5 if flipResult and tryResult already exist (navigating after going back)
+    if (state.currentStep === 4 && state.flipResult && state.tryResult) {
+      setState(prev => ({ ...prev, currentStep: prev.currentStep + 1, error: null }));
       return;
     }
 
-    // General "Next Step" logic for advancing if data for current step is loaded
-    // (and it's not an AI action step like initial Catch or initial Flip)
+
     if (state.currentStep < STEPS_CONFIG.length) {
       if (state.currentStep === 2 && !state.reflectResult) { toast({title: "Data Missing", description: "Reflection data not loaded. Please wait or go back."}); return; }
       if (state.currentStep === 3 && !state.analyzeResult) { toast({title: "Data Missing", description: "Analysis data not loaded. Please wait or go back."}); return; }
-      // If on Step 4, and flipResult and tryResult exist (navigating forward after going back)
-      if (state.currentStep === 4 && (!state.flipResult || !state.tryResult)) { 
-          toast({title: "Data Missing", description: "Reframing data not fully loaded. Please wait or ensure values are set if needed."}); return; 
+      // For step 4, if flipResult exists but tryResult doesn't, it means AI for try is pending or user navigated back.
+      // The useEffect should handle auto-processing for try.
+      // If both exist, the condition above (currentStep === 4 && state.flipResult && state.tryResult) handles advancing.
+      // If only flipResult exists and user clicks "Next", it implies they want to go to Step 5 (Try), which should auto-load if tryResult is null.
+      if (state.currentStep === 4 && state.flipResult && !state.tryResult) {
+         // This state means flip is done, try is pending or missing, advance to let useEffect handle it.
+         setState(prev => ({ ...prev, currentStep: prev.currentStep + 1, error: null }));
+         return;
       }
       
       setState(prev => ({ ...prev, currentStep: prev.currentStep + 1, error: null }));
@@ -211,7 +233,8 @@ export default function ReframingPage() {
       .badge-values { background-color: #16a34a; color: white; }
       .thought-original { font-style: italic; background-color: #e0f2fe; padding: 10px; border-left: 3px solid #3b82f6; border-radius: 4px;}
       .thought-reframed { font-weight: bold; font-size: 1.1em; background-color: #dcfce7; padding: 10px; border-left: 3px solid #22c55e; border-radius: 4px;}
-      .actions-list { background-color: #eff6ff; padding: 15px; border-radius: 4px; }
+      .actions-list { background-color: #eff6ff; padding: 15px; border-radius: 4px; } /* From bg-secondary/20 to a light blue */
+      .actions-list li { color: #1e3a8a; } /* From text-secondary to a darker blue for readability */
       .whitespace-pre-wrap { white-space: pre-wrap; }
     </style></head><body>`;
     html += `<h1>Your Reframing Journey</h1>`;
@@ -351,6 +374,8 @@ export default function ReframingPage() {
     } else if (currentStep === 3 && reflectResult && !analyzeResult) {
       processAiForCurrentStep();
     } else if (currentStep === 5 && flipResult && !tryResult) { 
+      // This will be triggered after flipResult is set (from step 4 AI processing) 
+      // AND we advance to step 5
       processAiForCurrentStep();
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -373,17 +398,19 @@ export default function ReframingPage() {
 
 
   const nextButtonShouldBeHidden = viewingSummary || 
-                                  (state.currentStep === 1 && !state.catchResult && state.userInputThought.trim() === "") || // Hide "Next" on step 1 if no input and no result (main button is "Catch Thought")
-                                  (state.currentStep === 1 && state.isLoading && !state.catchResult) || // Hide "Next" if "Catch Thought" is processing
-                                  (state.currentStep === 4 && state.flipResult && !state.tryResult && state.isLoading) || // Hide while step 5 auto-processes
+                                  (state.currentStep === 1 && !state.catchResult && state.userInputThought.trim() === "") || 
+                                  (state.currentStep === 1 && state.isLoading && !state.catchResult) || 
+                                  (state.currentStep === 4 && state.flipResult && !state.tryResult && state.isLoading) || // Hide "Next" if auto-processing try from flip
                                   (state.currentStep === STEPS_CONFIG.length && state.tryResult); 
 
   const isNextDisabled = state.isLoading || 
-                         (state.currentStep === 1 && !state.userInputThought.trim() && !state.catchResult) || // Disable on step 1 if no input for "Catch Thought"
+                         (state.currentStep === 1 && !state.userInputThought.trim() && !state.catchResult) || 
                          (!isAiActionButton && ( 
-                            (state.currentStep === 1 && !state.catchResult) || // Disable "Next" on Step 1 if thought not caught
+                            (state.currentStep === 1 && !state.catchResult) || 
                             (state.currentStep === 2 && !state.reflectResult) ||
                             (state.currentStep === 3 && !state.analyzeResult) ||
+                            // On step 4, "Next Step" button is only enabled if both flip and try results are present (for navigation)
+                            // Otherwise, the button is "Generate Reframed Thought"
                             (state.currentStep === 4 && (!state.flipResult || !state.tryResult)) 
                          ));
 
@@ -447,3 +474,5 @@ export default function ReframingPage() {
     </div>
   );
 }
+
+    

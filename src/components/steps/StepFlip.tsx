@@ -80,7 +80,7 @@ interface StepFlipProps {
   flipResult: ReframeThoughtOutput | null;
   userValues: string;
   onUserValuesChange: (values: string) => void;
-  isProcessingNextStep: boolean; // This prop reflects if AI is currently processing the "Flip" operation
+  isProcessingNextStep: boolean; 
 }
 
 export default function StepFlip({ flipResult, userValues, onUserValuesChange, isProcessingNextStep }: StepFlipProps) {
@@ -175,8 +175,9 @@ export default function StepFlip({ flipResult, userValues, onUserValuesChange, i
     setCurrentPage((prevPage) => (prevPage + 1) % totalPages);
   };
   
-  // Selection is disabled if the "Flip" AI is processing OR if flipResult already exists (meaning this step's main AI part is done)
-  const isSelectionDisabled = isProcessingNextStep || !!flipResult;
+  // Selection is disabled ONLY if the "Flip" AI is currently processing.
+  // User should be able to change values even if flipResult exists, to re-trigger the AI.
+  const isSelectionDisabled = isProcessingNextStep;
 
   return (
     <div className="w-full">
@@ -299,7 +300,7 @@ export default function StepFlip({ flipResult, userValues, onUserValuesChange, i
         {flipResult && (
           <AiOutputCard title="Reframed Thought" icon={RotateCw} className="mt-6">
             <p className="text-lg font-semibold mb-2 whitespace-pre-wrap">{flipResult.reframedThought}</p>
-            {flipResult.nextAction && ( // This is the initial action from flip, not the final list from "Try"
+            {flipResult.nextAction && ( 
                  <div>
                     <h4 className="font-semibold mt-4 mb-1 text-foreground/90">Initial AI Suggestion for Action:</h4>
                     <p className="text-sm whitespace-pre-wrap">{flipResult.nextAction}</p>
@@ -316,3 +317,5 @@ export default function StepFlip({ flipResult, userValues, onUserValuesChange, i
     </div>
   );
 }
+
+    
