@@ -23,7 +23,7 @@ import { useToast } from "@/hooks/use-toast";
 const initialReframingState: ReframingState = {
   currentStep: 1,
   userInputThought: "",
-  userValues: "growth, connection, authenticity, courage, self-compassion", // Default values
+  userValues: "", // Start with empty, AI will use general if not provided or user selects this option
   catchResult: null,
   reflectResult: null,
   analyzeResult: null,
@@ -68,11 +68,9 @@ export default function ReframingPage() {
     }
   };
 
-  // This function is responsible for making AI calls for the current step.
   const processAiForCurrentStep = async () => {
     setState((prev) => ({ ...prev, isLoading: true, error: null }));
-    // Destructure all potentially relevant state variables here
-    const { currentStep, userInputThought, catchResult, reflectResult, analyzeResult, flipResult, userValues, tryResult } = state;
+    const { currentStep, userInputThought, catchResult, reflectResult, analyzeResult, flipResult, userValues } = state;
 
     try {
       if (currentStep === 2 && catchResult && !reflectResult) {
@@ -84,13 +82,13 @@ export default function ReframingPage() {
       } else if (currentStep === 4 && analyzeResult && catchResult && reflectResult && !flipResult) {
         const result = await reframeThought({
           originalThought: userInputThought,
-          userValues: userValues || "growth, connection, authenticity",
+          userValues: userValues, // Pass the string of values
           catchSummary: catchResult.summary,
           reflectSummary: reflectResult.summary,
           analyzeSummary: analyzeResult.analysis,
         });
         setState((prev) => ({ ...prev, flipResult: result, isLoading: false })); 
-      } else if (currentStep === 5 && flipResult && !tryResult) { // Now tryResult is correctly in scope
+      } else if (currentStep === 5 && flipResult && !state.tryResult) { 
         const result = await suggestAction({ reframedThought: flipResult.reframedThought });
         setState((prev) => ({ ...prev, tryResult: result, isLoading: false })); 
       } else {
@@ -102,7 +100,7 @@ export default function ReframingPage() {
   };
   
   const handleUserValuesChange = (values: string) => {
-    setState(prev => ({ ...prev, userValues: values }));
+    setState(prev => ({ ...prev, userValues: values, flipResult: null })); // Reset flipResult if values change
   };
 
   const handlePreviousStep = () => {
@@ -153,11 +151,11 @@ export default function ReframingPage() {
   const renderStepContent = () => {
     const { currentStep, isLoading, catchResult, reflectResult, analyzeResult, flipResult, tryResult, userValues } = state;
     const isLoadingForCurrentStepData = isLoading && (
-      (currentStep === 1 && !catchResult) || //isLoading when submitting thought for Catch
+      (currentStep === 1 && !catchResult) ||
       (currentStep === 2 && !reflectResult) ||
       (currentStep === 3 && !analyzeResult) ||
-      (currentStep === 4 && !flipResult) || //isLoading when generating Flip
-      (currentStep === 5 && !tryResult && flipResult) //isLoading when generating Try
+      (currentStep === 4 && !flipResult) ||
+      (currentStep === 5 && !tryResult && flipResult)
     );
 
     if (isLoadingForCurrentStepData) {
@@ -204,14 +202,15 @@ export default function ReframingPage() {
     } else if (currentStep === 3 && reflectResult && !analyzeResult) {
       processAiForCurrentStep();
     }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state.currentStep, state.isLoading, state.catchResult, state.reflectResult, state.analyzeResult]);
 
 
   const isActionButton = (state.currentStep === 4 && !state.flipResult) || (state.currentStep === 5 && !state.tryResult && state.flipResult);
 
   const isNextDisabled = state.isLoading || (
-    (state.currentStep === 1 && !state.catchResult && !state.userInputThought.trim()) || // Step 1: disable if no input for submit, or no result for next
-    (!isActionButton && ( // Navigation disabling rules only if it's a "Next Step" button
+    (state.currentStep === 1 && !state.catchResult && !state.userInputThought.trim()) || 
+    (!isActionButton && ( 
       (state.currentStep === 1 && !state.catchResult) || 
       (state.currentStep === 2 && !state.reflectResult) || 
       (state.currentStep === 3 && !state.analyzeResult) || 
@@ -224,7 +223,7 @@ export default function ReframingPage() {
                          !(state.currentStep === STEPS_CONFIG.length && state.tryResult);
 
   let buttonText = "Next Step";
-  if (state.isLoading && ( // only show processing if it's for an action button or initial data load
+  if (state.isLoading && ( 
       (state.currentStep === 1 && !state.catchResult) ||
       (state.currentStep === 4 && !state.flipResult) ||
       (state.currentStep === 5 && !state.tryResult && state.flipResult)
