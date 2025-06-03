@@ -8,11 +8,12 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
-import { RotateCw, CheckCircle, Circle } from "lucide-react";
-import type { ChangeEvent } from "react";
+import { RotateCw, CheckCircle, Circle, PlusCircle } from "lucide-react";
+import type { ChangeEvent, KeyboardEvent } from "react";
 import { useState, useEffect } from "react";
 import LoadingSpinner from "@/components/LoadingSpinner";
 import { cn } from "@/lib/utils";
+import { useToast } from "@/hooks/use-toast";
 
 interface CoreValue {
   name: string;
@@ -80,61 +81,94 @@ interface StepFlipProps {
 }
 
 export default function StepFlip({ flipResult, userValues, onUserValuesChange, isProcessingNextStep }: StepFlipProps) {
+  const { toast } = useToast();
   const [showCustomValueSelector, setShowCustomValueSelector] = useState(false);
   const [selectedValues, setSelectedValues] = useState<string[]>([]);
   const [currentPage, setCurrentPage] = useState(0);
   const [localUserValuesInput, setLocalUserValuesInput] = useState(userValues);
+  const [customValueToAdd, setCustomValueToAdd] = useState("");
 
 
   useEffect(() => {
     const propValues = userValues ? userValues.split(',').map(v => v.trim()).filter(v => v) : [];
     if (JSON.stringify(propValues) !== JSON.stringify(selectedValues)) {
         setSelectedValues(propValues);
-        if (!showCustomValueSelector) {
-            setLocalUserValuesInput(userValues);
-        }
+    }
+    // Keep localUserValuesInput in sync with userValues prop, especially on initial load or external changes
+    if (userValues !== localUserValuesInput) {
+        setLocalUserValuesInput(userValues);
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [userValues, showCustomValueSelector]);
+  }, [userValues]); // Removed selectedValues and showCustomValueSelector from deps to avoid loops with localUserValuesInput
+
+  const updateParentUserValues = (newValuesArray: string[]) => {
+    const newValuesString = newValuesArray.join(', ');
+    setSelectedValues(newValuesArray);
+    setLocalUserValuesInput(newValuesString);
+    onUserValuesChange(newValuesString);
+  };
 
   const handleToggleCustomSelector = () => {
     const newShowCustom = !showCustomValueSelector;
     setShowCustomValueSelector(newShowCustom);
-    if (!newShowCustom) { 
-      setSelectedValues([]); 
-      onUserValuesChange(localUserValuesInput); 
-    } else { 
-      setLocalUserValuesInput(selectedValues.join(', ')); 
-      onUserValuesChange(selectedValues.join(', '));
+    // When switching, ensure the current state of selected values (from list or manual input) is preserved
+    if (newShowCustom) { // Switched TO list view
+        // Parse localUserValuesInput to update selectedValues from manual input
+        const valuesFromManualInput = localUserValuesInput.split(',').map(v => v.trim()).filter(v => v);
+        setSelectedValues(valuesFromManualInput.slice(0, MAX_SELECTED_VALUES));
+    } else { // Switched TO manual input view
+        // Ensure localUserValuesInput reflects the currently selected values from the list
+        setLocalUserValuesInput(selectedValues.join(', '));
     }
   };
 
   const handleValueCardClick = (valueName: string) => {
-    if (flipResult) return; 
+    if (flipResult) return;
 
     const newSelectedValues = selectedValues.includes(valueName)
       ? selectedValues.filter(v => v !== valueName)
       : [...selectedValues, valueName];
 
     if (newSelectedValues.length <= MAX_SELECTED_VALUES) {
-      setSelectedValues(newSelectedValues);
-      onUserValuesChange(newSelectedValues.join(', '));
-      setLocalUserValuesInput(newSelectedValues.join(', ')); 
+      updateParentUserValues(newSelectedValues);
+    } else {
+      toast({ title: "Limit Reached", description: `You can select up to ${MAX_SELECTED_VALUES} values.` });
     }
   };
   
   const handleManualUserValuesInputChange = (event: ChangeEvent<HTMLInputElement>) => {
-    const newValues = event.target.value;
-    setLocalUserValuesInput(newValues);
-    onUserValuesChange(newValues); 
-    const parsedValues = newValues.split(',').map(v => v.trim()).filter(v => v);
-    if (parsedValues.every(pv => ALL_CORE_VALUES.some(av => av.name === pv))) {
-         if (JSON.stringify(parsedValues) !== JSON.stringify(selectedValues)) {
-            setSelectedValues(parsedValues.slice(0, MAX_SELECTED_VALUES));
-         }
+    const newInputValue = event.target.value;
+    setLocalUserValuesInput(newInputValue);
+    onUserValuesChange(newInputValue); // Directly update parent
+    // Optionally, try to sync selectedValues if typed values match predefined ones
+    const potentialSelected = newInputValue.split(',').map(v => v.trim()).filter(v => v);
+    setSelectedValues(potentialSelected.slice(0,MAX_SELECTED_VALUES));
+  };
+
+  const handleAddCustomValue = () => {
+    if (flipResult || isSelectionDisabled) return;
+    const trimmedCustomValue = customValueToAdd.trim();
+    if (trimmedCustomValue) {
+      if (selectedValues.length >= MAX_SELECTED_VALUES) {
+        toast({ title: "Limit Reached", description: `You can select up to ${MAX_SELECTED_VALUES} values.`});
+        return;
+      }
+      if (selectedValues.some(sv => sv.toLowerCase() === trimmedCustomValue.toLowerCase())) {
+        toast({ title: "Value Exists", description: `"${trimmedCustomValue}" is already selected.`});
+        return;
+      }
+      const newSelectedValues = [...selectedValues, trimmedCustomValue];
+      updateParentUserValues(newSelectedValues);
+      setCustomValueToAdd("");
     }
   };
 
+  const handleCustomValueInputKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      handleAddCustomValue();
+    }
+  };
 
   const paginatedValues = ALL_CORE_VALUES.slice(currentPage * VALUES_PER_PAGE, (currentPage + 1) * VALUES_PER_PAGE);
 
@@ -169,7 +203,7 @@ export default function StepFlip({ flipResult, userValues, onUserValuesChange, i
               disabled={isSelectionDisabled}
             />
             <p className="text-xs text-muted-foreground">
-              If left blank, the AI will consider broadly positive principles. Click below to choose from a list.
+              Enter your values directly, or click below to choose from a list. If blank, general positive principles will be used.
             </p>
             <Button variant="link" onClick={handleToggleCustomSelector} disabled={isSelectionDisabled} className="p-0 h-auto text-primary">
               Choose from a List of Core Values
@@ -183,7 +217,7 @@ export default function StepFlip({ flipResult, userValues, onUserValuesChange, i
               </Button>
             </div>
             <p className="text-sm text-muted-foreground">
-              Select up to {MAX_SELECTED_VALUES} values that resonate with you. These will help guide the AI.
+              Select up to {MAX_SELECTED_VALUES} values that resonate with you, or add your own below.
             </p>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               {paginatedValues.map(value => (
@@ -216,6 +250,24 @@ export default function StepFlip({ flipResult, userValues, onUserValuesChange, i
                     </Button>
                 </div>
             )}
+            <div className="space-y-2">
+              <Label htmlFor="customValueInput">Add a custom value not listed:</Label>
+              <div className="flex gap-2">
+                <Input
+                  id="customValueInput"
+                  placeholder="Type custom value"
+                  value={customValueToAdd}
+                  onChange={(e) => setCustomValueToAdd(e.target.value)}
+                  onKeyDown={handleCustomValueInputKeyDown}
+                  className="text-base flex-grow"
+                  aria-label="Add a custom core value"
+                  disabled={isSelectionDisabled}
+                />
+                <Button onClick={handleAddCustomValue} disabled={isSelectionDisabled || !customValueToAdd.trim()} variant="outline">
+                  <PlusCircle className="mr-2 h-4 w-4" /> Add
+                </Button>
+              </div>
+            </div>
             {selectedValues.length > 0 && (
               <div>
                 <h4 className="text-sm font-medium mb-2">Selected values ({selectedValues.length}/{MAX_SELECTED_VALUES}):</h4>
