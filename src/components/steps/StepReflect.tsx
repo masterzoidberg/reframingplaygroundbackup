@@ -1,3 +1,4 @@
+
 "use client";
 
 import type { EmotionalReflectionOutput } from "@/ai/flows/emotional-reflection";
@@ -29,7 +30,7 @@ export default function StepReflect({ reflectResult }: StepReflectProps) {
               {reflectResult.emotions.length > 0 ? (
                 <div className="flex flex-wrap gap-2">
                   {reflectResult.emotions.map((emotion, index) => (
-                    <Badge key={index} variant="secondary" className="text-sm bg-secondary/20 text-secondary-foreground">
+                    <Badge key={index} variant="secondary" className="text-sm">
                       {emotion}
                     </Badge>
                   ))}
