@@ -1,7 +1,3 @@
-// This is an AI-powered mental health tool for therapists and solo users.
-// The project is called Reframing Playground and the core logic follows a five-step CRAFT model for thought restructuring.
-// This flow analyzes a user's thought for cognitive distortions using AI to identify potential logical fallacies and biases.
-
 'use server';
 
 import {ai} from '@/ai/genkit';
@@ -12,8 +8,15 @@ const CognitiveAnalysisInputSchema = z.object({
 });
 export type CognitiveAnalysisInput = z.infer<typeof CognitiveAnalysisInputSchema>;
 
+const CognitiveDistortionDetailSchema = z.object({
+  name: z.string().describe("Name of the cognitive distortion, fallacy, or bias identified."),
+  explanation: z.string().describe("Explanation of how it applies to the user's thought.")
+});
+
 const CognitiveAnalysisOutputSchema = z.object({
-  analysis: z.string().describe('The analysis of the thought, identifying potential cognitive distortions, logical fallacies, and biases.'),
+  summary: z.string().describe("A brief overall summary or introductory sentence for the analysis."),
+  distortions: z.array(CognitiveDistortionDetailSchema)
+    .describe("A list of identified cognitive distortions, fallacies, or biases with their explanations. If no specific distortions are found, this array can be empty."),
 });
 export type CognitiveAnalysisOutput = z.infer<typeof CognitiveAnalysisOutputSchema>;
 
@@ -26,13 +29,17 @@ const prompt = ai.definePrompt({
   input: {schema: CognitiveAnalysisInputSchema},
   output: {schema: CognitiveAnalysisOutputSchema},
   prompt: `You are an AI Cognitive Behavioral Therapist specializing in identifying cognitive distortions.
+Analyze the following thought for cognitive distortions, logical fallacies, and biases.
 
-  Analyze the following thought for cognitive distortions, logical fallacies, and biases. Provide a detailed analysis.
+Thought: {{{thought}}}
 
-  Thought: {{{thought}}}
+Provide a brief overall summary or introductory sentence for your analysis.
+Then, for each distinct cognitive distortion, logical fallacy, or bias you identify, provide its name and a concise explanation of how it applies to the thought.
+If no specific distortions are clearly identifiable, the distortions list can be empty, but still provide a general summary.
 
-  Analyze:
-  `,
+Structure your response strictly as a JSON object with a 'summary' (string) and a 'distortions' (array of objects, where each object has 'name' and 'explanation' string fields).
+Example of a distortion object: {"name": "Hindsight Bias", "explanation": "Judging past actions based on current knowledge."}
+`,
 });
 
 const cognitiveAnalysisFlow = ai.defineFlow(
@@ -43,6 +50,13 @@ const cognitiveAnalysisFlow = ai.defineFlow(
   },
   async input => {
     const {output} = await prompt(input);
-    return output!;
+    if (!output) {
+      throw new Error("AI failed to generate an analysis for cognitive distortions.");
+    }
+    // Ensure distortions is an array, even if empty, as per schema
+    return {
+        summary: output.summary || "The AI analysis is being processed.",
+        distortions: output.distortions || [] 
+    };
   }
 );

@@ -4,7 +4,7 @@
 import type { ReframeThoughtOutput } from "@/ai/flows/thought-reframing";
 import AiOutputCard from "@/components/AiOutputCard";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
@@ -19,31 +19,62 @@ interface CoreValue {
   definition: string;
 }
 
-const ALL_CORE_VALUES: CoreValue[] = [
-  { name: "Growth", definition: "Continuous personal or professional development and learning." },
-  { name: "Connection", definition: "Meaningful relationships and a sense of belonging." },
-  { name: "Authenticity", definition: "Being true to oneself and one's values." },
-  { name: "Courage", definition: "Facing fears and challenges with bravery." },
-  { name: "Self-Compassion", definition: "Treating oneself with kindness and understanding." },
-  { name: "Creativity", definition: "Expressing oneself through imagination and original ideas." },
-  { name: "Resilience", definition: "The ability to recover quickly from difficulties." },
-  { name: "Gratitude", definition: "Appreciating and being thankful for what one has." },
-  { name: "Curiosity", definition: "A strong desire to learn or know something." },
-  { name: "Integrity", definition: "Adhering to moral and ethical principles." },
-  { name: "Kindness", definition: "The quality of being friendly, generous, and considerate." },
-  { name: "Mindfulness", definition: "Being present and fully engaged in the current moment." },
-  { name: "Justice", definition: "Fairness and righteousness in treatment and behavior." },
-  { name: "Wisdom", definition: "The quality of having experience, knowledge, and good judgment." },
-  { name: "Humor", definition: "The ability to perceive, appreciate, or express what is funny." },
-  { name: "Adventure", definition: "Willingness to take risks and try new experiences." }
+const ALL_CORE_VALUES_UNSORTED: CoreValue[] = [
+  { name: "Accountability", definition: "Owning decisions and consequences" },
+  { name: "Adaptability", definition: "Adjusting quickly to change" },
+  { name: "Appreciation", definition: "Valuing people and contributions" },
+  { name: "Authenticity", definition: "Being genuine and true to self" },
+  { name: "Balance", definition: "Keeping work, rest, and relationships proportional" },
+  { name: "Compassion", definition: "Acting to relieve others’ suffering" },
+  { name: "Courage", definition: "Facing risk or fear with resolve" },
+  { name: "Creativity", definition: "Generating original, useful ideas" },
+  { name: "Curiosity", definition: "Seeking new knowledge and understanding" },
+  { name: "Dedication", definition: "Committing fully to goals and tasks" },
+  { name: "Diversity", definition: "Valuing varied backgrounds and perspectives" },
+  { name: "Empathy", definition: "Understanding and sharing others’ feelings" },
+  { name: "Excellence", definition: "Consistently surpassing standards" },
+  { name: "Fairness", definition: "Treating everyone impartially and justly" },
+  { name: "Flexibility", definition: "Changing plans smoothly when needed" },
+  { name: "Freedom", definition: "Acting without undue constraints" },
+  { name: "Growth", definition: "Continuously improving skills and character" },
+  { name: "Honesty", definition: "Speaking and acting truthfully" },
+  { name: "Humility", definition: "Recognizing limits without arrogance" },
+  { name: "Inclusion", definition: "Ensuring everyone feels welcomed and valued" },
+  { name: "Innovation", definition: "Applying new ideas to create value" },
+  { name: "Integrity", definition: "Aligning actions with moral principles" },
+  { name: "Justice", definition: "Upholding lawful and ethical rights" },
+  { name: "Kindness", definition: "Choosing considerate, helpful behavior" },
+  { name: "Knowledge", definition: "Pursuing and applying information wisely" },
+  { name: "Leadership", definition: "Guiding others toward shared aims" },
+  { name: "Learning", definition: "Acquiring new skills and insights" },
+  { name: "Love", definition: "Showing deep care and connection" },
+  { name: "Loyalty", definition: "Remaining faithful to people or causes" },
+  { name: "Mindfulness", definition: "Remaining aware and present" },
+  { name: "Passion", definition: "Bringing energetic enthusiasm to endeavors" },
+  { name: "Perseverance", definition: "Persisting despite obstacles" },
+  { name: "Professionalism", definition: "Exhibiting competence and reliability" },
+  { name: "Purpose", definition: "Acting with clear, meaningful direction" },
+  { name: "Quality", definition: "Maintaining high standards of work" },
+  { name: "Respect", definition: "Honoring others’ dignity and rights" },
+  { name: "Responsibility", definition: "Meeting obligations and duties" },
+  { name: "Resilience", definition: "Recovering quickly from setbacks" },
+  { name: "Service", definition: "Contributing to others’ wellbeing" },
+  { name: "Simplicity", definition: "Favoring straightforward, uncluttered approaches" },
+  { name: "Sustainability", definition: "Meeting needs without harming the future" },
+  { name: "Teamwork", definition: "Collaborating effectively toward shared goals" },
+  { name: "Transparency", definition: "Operating with openness and clarity" },
+  { name: "Trust", definition: "Relying on integrity and reliability" },
+  { name: "Wisdom", definition: "Applying experience and sound judgment" }
 ];
 
-const VALUES_PER_PAGE = 8; // Changed from 4 to 8
+const ALL_CORE_VALUES = [...ALL_CORE_VALUES_UNSORTED].sort((a, b) => a.name.localeCompare(b.name));
+
+const VALUES_PER_PAGE = 8;
 const MAX_SELECTED_VALUES = 8;
 
 interface StepFlipProps {
   flipResult: ReframeThoughtOutput | null;
-  userValues: string; // This will now be a comma-separated string from selectedValues
+  userValues: string;
   onUserValuesChange: (values: string) => void;
   isProcessingNextStep: boolean;
 }
@@ -56,8 +87,6 @@ export default function StepFlip({ flipResult, userValues, onUserValuesChange, i
 
 
   useEffect(() => {
-    // Sync selectedValues with userValues prop if it changes externally
-    // or when switching between custom/general and an existing flipResult is present
     const propValues = userValues ? userValues.split(',').map(v => v.trim()).filter(v => v) : [];
     if (JSON.stringify(propValues) !== JSON.stringify(selectedValues)) {
         setSelectedValues(propValues);
@@ -65,22 +94,23 @@ export default function StepFlip({ flipResult, userValues, onUserValuesChange, i
             setLocalUserValuesInput(userValues);
         }
     }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [userValues, showCustomValueSelector]);
 
   const handleToggleCustomSelector = () => {
     const newShowCustom = !showCustomValueSelector;
     setShowCustomValueSelector(newShowCustom);
-    if (!newShowCustom) { // Switching back to general/manual input
-      setSelectedValues([]); // Clear interactive selections
-      onUserValuesChange(localUserValuesInput); // Use manual input field content
-    } else { // Switching to custom selector
-      setLocalUserValuesInput(selectedValues.join(', ')); // Sync manual input with current selections
+    if (!newShowCustom) { 
+      setSelectedValues([]); 
+      onUserValuesChange(localUserValuesInput); 
+    } else { 
+      setLocalUserValuesInput(selectedValues.join(', ')); 
       onUserValuesChange(selectedValues.join(', '));
     }
   };
 
   const handleValueCardClick = (valueName: string) => {
-    if (flipResult) return; // Don't allow changes if result is already shown
+    if (flipResult) return; 
 
     const newSelectedValues = selectedValues.includes(valueName)
       ? selectedValues.filter(v => v !== valueName)
@@ -89,15 +119,14 @@ export default function StepFlip({ flipResult, userValues, onUserValuesChange, i
     if (newSelectedValues.length <= MAX_SELECTED_VALUES) {
       setSelectedValues(newSelectedValues);
       onUserValuesChange(newSelectedValues.join(', '));
-      setLocalUserValuesInput(newSelectedValues.join(', ')); // Keep manual input in sync
+      setLocalUserValuesInput(newSelectedValues.join(', ')); 
     }
   };
   
   const handleManualUserValuesInputChange = (event: ChangeEvent<HTMLInputElement>) => {
     const newValues = event.target.value;
     setLocalUserValuesInput(newValues);
-    onUserValuesChange(newValues); // Directly update parent state
-    // Optionally, try to sync with selectedValues if format matches
+    onUserValuesChange(newValues); 
     const parsedValues = newValues.split(',').map(v => v.trim()).filter(v => v);
     if (parsedValues.every(pv => ALL_CORE_VALUES.some(av => av.name === pv))) {
          if (JSON.stringify(parsedValues) !== JSON.stringify(selectedValues)) {
@@ -140,17 +169,17 @@ export default function StepFlip({ flipResult, userValues, onUserValuesChange, i
               disabled={isSelectionDisabled}
             />
             <p className="text-xs text-muted-foreground">
-              If left blank or using general values, the AI will consider broadly positive principles.
+              If left blank, the AI will consider broadly positive principles. Click below to choose from a list.
             </p>
-            <Button variant="link" onClick={handleToggleCustomSelector} disabled={isSelectionDisabled} className="p-0 h-auto">
-              Or, Choose from a List
+            <Button variant="link" onClick={handleToggleCustomSelector} disabled={isSelectionDisabled} className="p-0 h-auto text-primary">
+              Choose from a List of Core Values
             </Button>
           </div>
         ) : (
           <div className="space-y-4">
             <div>
-              <Button variant="link" onClick={handleToggleCustomSelector} disabled={isSelectionDisabled} className="p-0 h-auto">
-                Enter values manually or use general
+              <Button variant="link" onClick={handleToggleCustomSelector} disabled={isSelectionDisabled} className="p-0 h-auto text-primary">
+                Enter values manually or use general principles
               </Button>
             </div>
             <p className="text-sm text-muted-foreground">
@@ -167,14 +196,14 @@ export default function StepFlip({ flipResult, userValues, onUserValuesChange, i
                     isSelectionDisabled && "opacity-70 cursor-not-allowed"
                   )}
                 >
-                  <CardHeader className="flex flex-row items-center justify-between pb-2">
+                  <CardHeader className="flex flex-row items-center justify-between pb-2 pt-4 px-4">
                     <CardTitle className="text-base font-semibold">{value.name}</CardTitle>
                     {selectedValues.includes(value.name) 
                         ? <CheckCircle className="w-5 h-5 text-primary" /> 
                         : <Circle className="w-5 h-5 text-muted-foreground" />
                     }
                   </CardHeader>
-                  <CardContent>
+                  <CardContent className="pb-4 px-4">
                     <p className="text-xs text-muted-foreground">{value.definition}</p>
                   </CardContent>
                 </Card>
@@ -183,7 +212,7 @@ export default function StepFlip({ flipResult, userValues, onUserValuesChange, i
             { ALL_CORE_VALUES.length > VALUES_PER_PAGE && (
                 <div className="flex justify-center">
                     <Button variant="outline" onClick={handleShowMoreValues} disabled={isSelectionDisabled}>
-                        Show More Values
+                        Show More Values ({currentPage + 1} / {Math.ceil(ALL_CORE_VALUES.length / VALUES_PER_PAGE)})
                     </Button>
                 </div>
             )}
@@ -192,12 +221,12 @@ export default function StepFlip({ flipResult, userValues, onUserValuesChange, i
                 <h4 className="text-sm font-medium mb-2">Selected values ({selectedValues.length}/{MAX_SELECTED_VALUES}):</h4>
                 <div className="flex flex-wrap gap-2">
                   {selectedValues.map(val => (
-                    <Badge key={val} variant="secondary" className="bg-secondary/80">
+                    <Badge key={val} variant="secondary" className="bg-secondary/80 text-secondary-foreground">
                       {val}
                       {!isSelectionDisabled && 
                         <button 
                             onClick={() => handleValueCardClick(val)} 
-                            className="ml-1.5 text-secondary-foreground hover:text-destructive text-xs"
+                            className="ml-1.5 text-secondary-foreground hover:text-destructive text-xs font-bold"
                             aria-label={`Remove ${val}`}>
                             &times;
                         </button>
@@ -228,11 +257,10 @@ export default function StepFlip({ flipResult, userValues, onUserValuesChange, i
         )}
         {!flipResult && !isProcessingNextStep && (
           <div className="text-center text-muted-foreground p-4 border border-dashed rounded-md">
-            Click "Generate Reframed Thought" below to proceed.
+            Select your values (optional) and then click "Generate Reframed Thought" below to proceed.
           </div>
         )}
       </div>
     </div>
   );
 }
-
