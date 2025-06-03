@@ -32,6 +32,7 @@ export interface SuggestActionOutput {
 export interface EditableBelief {
   id: string;
   text: string;
+  rating?: number; // Added for star rating
 }
 
 export interface EmotionalReflectionOutput {
@@ -39,6 +40,17 @@ export interface EmotionalReflectionOutput {
   underlyingRules: EditableBelief[]; // Updated from string[]
   summary: string;
 }
+
+export interface UserAddedAction {
+  id: string;
+  text: string;
+}
+
+export interface SelectedAction {
+  text: string;
+  isCustom: boolean;
+}
+
 
 export interface ReframingState {
   currentStep: number;
@@ -49,9 +61,9 @@ export interface ReframingState {
   analyzeResult: CognitiveAnalysisOutput | null; 
   flipResult: ReframeThoughtOutput | null;
   tryResult: SuggestActionOutput | null; // Updated type
+  trySelectedActions: SelectedAction[]; // For Step 5 selected/custom actions
   isLoading: boolean;
   error: string | null;
 }
 
 export type AiStepFunction<Input, Output> = (input: Input) => Promise<Output>;
-

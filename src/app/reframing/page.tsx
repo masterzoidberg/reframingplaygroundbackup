@@ -9,7 +9,7 @@ import { emotionalReflection } from "@/ai/flows/emotional-reflection";
 import { analyzeCognitiveDistortions } from "@/ai/flows/cognitive-analysis";
 import { reframeThought } from "@/ai/flows/thought-reframing";
 import { suggestAction } from "@/ai/flows/action-suggestion";
-import type { ReframingState, ReframingStep, EditableBelief } from "@/types";
+import type { ReframingState, ReframingStep, EditableBelief, SelectedAction } from "@/types";
 import StepCatch from "@/components/steps/StepCatch";
 import StepReflect from "@/components/steps/StepReflect";
 import StepAnalyze from "@/components/steps/StepAnalyze";
@@ -31,6 +31,7 @@ const initialReframingState: ReframingState = {
   analyzeResult: null,
   flipResult: null,
   tryResult: null,
+  trySelectedActions: [],
   isLoading: false,
   error: null,
 };
@@ -72,7 +73,8 @@ export default function ReframingPage() {
       analyzeResult: null,
       flipResult: null,
       tryResult: null,
-      currentStep: 1, // Explicitly set to 1, then advance after catch
+      trySelectedActions: [],
+      currentStep: 1, 
     }));
     try {
       const result = await catchThought({ text: thought });
@@ -94,7 +96,6 @@ export default function ReframingPage() {
         const result = await analyzeCognitiveDistortions({ thought: userInputThought });
         setState((prev) => ({ ...prev, analyzeResult: result, isLoading: false }));
       } else if (currentStep === 4 && analyzeResult && catchResult && reflectResult && !flipResult) {
-        // This is for the "Flip" step initiated from StepFlip component's button
         if (!userValues.trim() && analyzeResult) { 
             toast({
                 title: "Consider Values",
@@ -114,14 +115,12 @@ export default function ReframingPage() {
           analyzeSummary: analyzeResult.summary, 
         };
         const result_flip = await reframeThought(reframeInput);
-        // After flip, isLoading remains true as we auto-trigger suggestAction
-        setState((prev) => ({ ...prev, flipResult: result_flip })); 
-        // Auto-trigger action suggestion after flip
+        setState((prev) => ({ ...prev, flipResult: result_flip, isLoading: true })); // Keep loading for try step
+        
         const result_try = await suggestAction({ reframedThought: result_flip.reframedThought });
         setState((prev) => ({ ...prev, tryResult: result_try, isLoading: false }));
 
-      } else if (currentStep === 4 && flipResult && !state.tryResult) {
-        // This is for "Suggest Actions" button or auto-trigger if navigating to step 5
+      } else if (currentStep === 4 && flipResult && !state.tryResult) { // Triggered by "Suggest Actions" button
         const result_try = await suggestAction({ reframedThought: flipResult.reframedThought });
         setState((prev) => ({ ...prev, tryResult: result_try, isLoading: false }));
       }
@@ -141,6 +140,7 @@ export default function ReframingPage() {
         userValues: values,
         flipResult: hasValuesChanged && prev.flipResult ? null : prev.flipResult,
         tryResult: hasValuesChanged && prev.tryResult ? null : prev.tryResult,
+        trySelectedActions: hasValuesChanged && prev.tryResult ? [] : prev.trySelectedActions,
       };
     });
   };
@@ -150,6 +150,24 @@ export default function ReframingPage() {
       ...prev,
       reflectResult: prev.reflectResult ? { ...prev.reflectResult, underlyingRules: updatedRules } : null,
     }));
+  };
+
+  const handleBeliefRatingChange = (beliefId: string, rating: number) => {
+    setState(prev => ({
+      ...prev,
+      reflectResult: prev.reflectResult
+        ? {
+            ...prev.reflectResult,
+            underlyingRules: prev.reflectResult.underlyingRules.map(rule =>
+              rule.id === beliefId ? { ...rule, rating } : rule
+            ),
+          }
+        : null,
+    }));
+  };
+
+  const handleSelectedTryActionsChange = (actions: SelectedAction[]) => {
+    setState(prev => ({ ...prev, trySelectedActions: actions }));
   };
   
   const handleEditThoughtRequest = () => {
@@ -161,6 +179,7 @@ export default function ReframingPage() {
       analyzeResult: null,
       flipResult: null,
       tryResult: null,
+      trySelectedActions: [],
       isLoading: false,
       error: null,
       viewingSummary: false, 
@@ -180,18 +199,15 @@ export default function ReframingPage() {
  const handleNextStepButton = () => {
     if (state.isLoading) return;
 
-    // Catch Step (Step 1)
     if (state.currentStep === 1) {
       if (state.catchResult) { 
         setState(prev => ({ ...prev, currentStep: prev.currentStep + 1, error: null }));
       } else if (!state.userInputThought.trim()) { 
         toast({ title: "Input Required", description: "Please enter a thought to catch." });
       }
-      // If no catch result and thought is present, user should click "Catch Thought" button in StepCatch
       return;
     }
     
-    // Reflect (2) & Analyze (3) Steps
     if (state.currentStep === 2 || state.currentStep === 3) {
         if ((state.currentStep === 2 && state.reflectResult) || (state.currentStep === 3 && state.analyzeResult)) {
             setState(prev => ({ ...prev, currentStep: prev.currentStep + 1, error: null }));
@@ -201,22 +217,18 @@ export default function ReframingPage() {
         return;
     }
 
-    // Flip Step (Step 4)
     if (state.currentStep === 4) {
-      if (state.flipResult && !state.tryResult) { // "Suggest Actions" button was clicked
-        processAiForCurrentStep(); // This will trigger the 'try' part of the AI
+      if (state.flipResult && !state.tryResult) { 
+        processAiForCurrentStep(); // Trigger 'try' part
         return;
       }
-      if (state.flipResult && state.tryResult) { // Both flip and try are done, advance to step 5
+      if (state.flipResult && state.tryResult) { // Both done, advance
         setState(prev => ({ ...prev, currentStep: prev.currentStep + 1, error: null }));
         return;
       }
-      // If !flipResult, user needs to click "Generate Reframed Thought" within StepFlip.
-      // The main "Next" button should be disabled or hidden in this case.
       return;
     }
 
-    // For any other step before the last one, just advance
     if (state.currentStep < STEPS_CONFIG.length) {
       setState(prev => ({ ...prev, currentStep: prev.currentStep + 1, error: null }));
     }
@@ -251,6 +263,7 @@ export default function ReframingPage() {
       .actions-list { background-color: #eff6ff; padding: 15px; border-radius: 4px; } 
       .actions-list li { color: #1e3a8a; } 
       .whitespace-pre-wrap { white-space: pre-wrap; }
+      .stars { color: #FFB300; }
     </style></head><body>`;
     html += `<h1>Your Reframing Journey</h1>`;
 
@@ -261,7 +274,10 @@ export default function ReframingPage() {
       html += `<div class="section"><h3>Emotional Reflection</h3>`;
       if (state.reflectResult.emotions?.length > 0) html += `<p><strong>Identified Emotions:</strong> ${state.reflectResult.emotions.map(e => `<span class="badge badge-secondary">${e}</span>`).join(' ')}</p>`;
       if (state.reflectResult.underlyingRules?.length > 0) {
-        html += `<p><strong>Underlying Rules/Beliefs:</strong></p><ul>${state.reflectResult.underlyingRules.map(r => `<li class="whitespace-pre-wrap">${r.text}</li>`).join('')}</ul>`;
+        html += `<p><strong>Underlying Rules/Beliefs:</strong></p><ul>${state.reflectResult.underlyingRules.map(r => {
+            let starsHtml = r.rating ? `<span class="stars"> ${'★'.repeat(r.rating)}${'☆'.repeat(5 - r.rating)}</span>` : '';
+            return `<li class="whitespace-pre-wrap">${r.text}${starsHtml}</li>`;
+        }).join('')}</ul>`;
       }
       if (state.reflectResult.summary) html += `<p><strong>AI Summary:</strong></p><p class="whitespace-pre-wrap">${state.reflectResult.summary}</p>`;
       html += `</div>`;
@@ -290,12 +306,11 @@ export default function ReframingPage() {
         html += `<div class="section"><h3>Reframed Thought</h3><p class="thought-reframed whitespace-pre-wrap">${state.flipResult.reframedThought}</p></div>`;
     }
     
-    if (state.tryResult && state.tryResult.actions && state.tryResult.actions.length > 0) {
-        html += `<div class="section"><h3>Suggested Actions</h3><ul class="actions-list list-disc list-inside">${state.tryResult.actions.map(action => `<li class="whitespace-pre-wrap">${action}</li>`).join('')}</ul></div>`;
+    if (state.trySelectedActions && state.trySelectedActions.length > 0) {
+        html += `<div class="section"><h3>Selected Actions to Try</h3><ul class="actions-list list-disc list-inside">${state.trySelectedActions.map(action => `<li class="whitespace-pre-wrap">${action.text} ${action.isCustom ? '(Custom)' : ''}</li>`).join('')}</ul></div>`;
     } else if (state.flipResult) {
-        html += `<div class="section"><h3>Suggested Actions</h3><p><em>No specific actions were generated for this reframed thought.</em></p></div>`;
+        html += `<div class="section"><h3>Selected Actions to Try</h3><p><em>No specific actions were selected or added.</em></p></div>`;
     }
-
 
     html += `</body></html>`;
     return html;
@@ -325,9 +340,8 @@ export default function ReframingPage() {
     }
   };
 
-
   const renderStepContent = () => {
-    const { currentStep, isLoading, catchResult, reflectResult, analyzeResult, flipResult, tryResult, userValues, userInputThought } = state;
+    const { currentStep, isLoading, catchResult, reflectResult, analyzeResult, flipResult, tryResult, userValues, userInputThought, trySelectedActions } = state;
     
     if (viewingSummary) {
       return <ReframingSummary 
@@ -341,9 +355,9 @@ export default function ReframingPage() {
       (currentStep === 1 && !catchResult) ||
       (currentStep === 2 && !reflectResult) ||
       (currentStep === 3 && !analyzeResult) ||
-      (currentStep === 4 && !flipResult && !tryResult) || // Loading for Flip (and subsequently Try)
-      (currentStep === 4 && flipResult && !tryResult) || // Loading specifically for Try after Flip is done
-      (currentStep === 5 && flipResult && !tryResult)  // Navigated to step 5, but Try is still loading
+      (currentStep === 4 && !flipResult && !tryResult) || 
+      (currentStep === 4 && flipResult && !tryResult) || 
+      (currentStep === 5 && flipResult && !tryResult)  
     );
 
     if (isLoadingForCurrentStepData) {
@@ -361,7 +375,7 @@ export default function ReframingPage() {
       case 1:
         return <StepCatch onThoughtSubmit={handleThoughtSubmit} isLoading={isLoading && !catchResult} catchResult={catchResult} initialUserInputThought={userInputThought} />;
       case 2:
-        if (reflectResult) return <StepReflect reflectResult={reflectResult} onUnderlyingRulesChange={handleUnderlyingRulesChange} />;
+        if (reflectResult) return <StepReflect reflectResult={reflectResult} onUnderlyingRulesChange={handleUnderlyingRulesChange} onBeliefRatingChange={handleBeliefRatingChange} />;
         return <div className="text-center p-4 text-muted-foreground">Please complete Step 1. If AI is processing, please wait.</div>;
       case 3:
         if (analyzeResult) return <StepAnalyze analyzeResult={analyzeResult} />;
@@ -371,13 +385,11 @@ export default function ReframingPage() {
                   flipResult={flipResult} 
                   userValues={userValues} 
                   onUserValuesChange={handleUserValuesChange}
-                  isProcessingFlip={isLoading && !flipResult} 
-                  onGenerateReframedThought={processAiForCurrentStep} // Pass the AI processing function
+                  isProcessingFlip={isLoading && (!flipResult || (flipResult && !tryResult))} 
+                  onGenerateReframedThought={processAiForCurrentStep}
                />;
       case 5:
-        if (tryResult) return <StepTry tryResult={tryResult} />;
-        // If flipResult exists but tryResult doesn't, it means Try step is loading or failed.
-        // isLoading check is important here.
+        if (tryResult) return <StepTry tryResult={tryResult} selectedActions={trySelectedActions} onSelectedActionsChange={handleSelectedTryActionsChange} />;
         if (flipResult && !isLoading) return <div className="text-center p-4 text-muted-foreground">AI is preparing suggestions. If this persists, there might be an issue.</div>;
         if (flipResult && isLoading && !tryResult) return <LoadingSpinner text="Suggesting actions..." />
         return <div className="text-center p-4 text-muted-foreground">Please complete Step 4. Reframed thought is needed to suggest actions.</div>;
@@ -387,7 +399,6 @@ export default function ReframingPage() {
   };
   
   useEffect(() => {
-    // Auto-trigger AI processing for steps 2, 3 if data is missing
     const { currentStep, isLoading, catchResult, reflectResult, analyzeResult, flipResult, tryResult } = state;
     if (isLoading || viewingSummary) return; 
 
@@ -396,14 +407,11 @@ export default function ReframingPage() {
     } else if (currentStep === 3 && reflectResult && !analyzeResult) {
       processAiForCurrentStep();
     } else if (currentStep === 5 && flipResult && !tryResult) { 
-      // This condition handles auto-loading actions when user navigates to Step 5
-      // or if "Suggest Actions" button was clicked and processing started.
       processAiForCurrentStep();
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state.currentStep, state.isLoading, state.catchResult, state.reflectResult, state.analyzeResult, state.flipResult, state.tryResult, viewingSummary]);
 
-  // --- Bottom Navigation Button Logic ---
   let navButtonText = "Next Step";
   let navButtonIcon = <ChevronRight className="ml-2 h-4 w-4" />;
   let navButtonAction = handleNextStepButton;
@@ -418,26 +426,21 @@ export default function ReframingPage() {
     navButtonDisabled = state.isLoading || !state.analyzeResult;
   } else if (state.currentStep === 4) {
     if (!state.flipResult) {
-      // User must click "Generate Reframed Thought" within StepFlip.
       navButtonDisabled = true; 
     } else if (state.flipResult && !state.tryResult) {
       navButtonText = "Suggest Actions";
       navButtonIcon = state.isLoading ? <></> : <ListChecks className="ml-2 h-4 w-4" />;
-      // Action is already set to handleNextStepButton which calls processAiForCurrentStep
     } else if (state.flipResult && state.tryResult) {
-      // Already have both, "Next Step" to go to step 5
       navButtonDisabled = state.isLoading;
     }
   } else if (state.currentStep === STEPS_CONFIG.length) {
-    // On the last step (Try)
-    navButtonHidden = true; // No "Next" button, only "View Summary" or "Start Over"
+    navButtonHidden = true;
   }
   
   if (state.isLoading) {
     navButtonText = "Processing...";
     navButtonIcon = <LoadingSpinner size={16} />;
   }
-
 
   return (
     <div className="space-y-8 w-full max-w-3xl mx-auto">
@@ -482,7 +485,7 @@ export default function ReframingPage() {
       
       {((state.currentStep === STEPS_CONFIG.length && state.tryResult) || viewingSummary) && (
          <div className="text-center mt-8 space-y-3">
-            {!viewingSummary && <p className="text-lg font-semibold text-primary mb-2">You've completed the reframing process!</p>}
+            {!viewingSummary && state.currentStep === STEPS_CONFIG.length && <p className="text-lg font-semibold text-primary mb-2">You've completed the reframing process!</p>}
             {!viewingSummary && (
               <Button variant="default" onClick={() => setViewingSummary(true)} className="bg-accent hover:bg-accent/90 text-accent-foreground">
                 <Eye className="mr-2 h-4 w-4" /> View Full Journey

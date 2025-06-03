@@ -319,7 +319,7 @@ export default function StepFlip({ flipResult, userValues, onUserValuesChange, i
             <p className="text-lg font-semibold mb-2 whitespace-pre-wrap">{flipResult.reframedThought}</p>
             {flipResult.nextAction && ( 
                  <div>
-                    <h4 className="font-semibold mt-4 mb-1 text-foreground/90">Initial AI Suggestion for Action:</h4>
+                    <h4 className="font-semibold mt-4 mb-1 text-foreground/90">Initial Suggestion for Action:</h4>
                     <p className="text-sm whitespace-pre-wrap">{flipResult.nextAction}</p>
                 </div>
             )}
@@ -327,7 +327,7 @@ export default function StepFlip({ flipResult, userValues, onUserValuesChange, i
         )}
         {!flipResult && !isProcessingFlip && (
           <div className="text-center text-muted-foreground p-4 border border-dashed rounded-md">
-            Select your values (optional) and then click "Generate ReframedThought" above to proceed.
+            Select your values (optional) and then click "Generate Reframed Thought" above to proceed.
           </div>
         )}
       </div>

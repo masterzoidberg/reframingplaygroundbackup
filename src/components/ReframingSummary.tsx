@@ -5,7 +5,8 @@ import type { ReframingState, SuggestActionOutput } from "@/types";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Download, ExternalLink, ListChecks, MessageSquareText, BrainCircuit, Sparkles, Target, Palette } from "lucide-react";
+import { Download, ExternalLink, ListChecks, MessageSquareText, BrainCircuit, Sparkles, Target, Palette, Star } from "lucide-react";
+import { cn } from "@/lib/utils";
 
 interface ReframingSummaryProps {
   state: ReframingState;
@@ -21,7 +22,7 @@ export default function ReframingSummary({ state, onDownload, onOpenInNewTab }: 
     analyzeResult,
     userValues,
     flipResult,
-    tryResult,
+    trySelectedActions, // Changed from tryResult
   } = state;
 
   return (
@@ -53,7 +54,7 @@ export default function ReframingSummary({ state, onDownload, onOpenInNewTab }: 
           {reflectResult && (
             <section>
               <h3 className="flex items-center gap-2 text-xl font-semibold mb-2 text-accent-foreground"><Sparkles className="w-5 h-5 text-accent"/>Emotional Reflection</h3>
-              <div className="p-3 bg-muted/50 rounded-md space-y-2">
+              <div className="p-3 bg-muted/50 rounded-md space-y-3">
                 {reflectResult.emotions?.length > 0 && (
                   <div>
                     <strong>Identified Emotions:</strong>
@@ -67,16 +68,24 @@ export default function ReframingSummary({ state, onDownload, onOpenInNewTab }: 
                 {reflectResult.underlyingRules?.length > 0 && (
                   <div>
                     <strong>Underlying Rules/Beliefs:</strong>
-                    <ul className="list-disc list-inside ml-4 mt-1">
-                      {reflectResult.underlyingRules.map((rule, idx) => (
-                        <li key={idx}>{rule}</li>
+                    <ul className="list-disc list-inside ml-4 mt-1 space-y-1">
+                      {reflectResult.underlyingRules.map((rule) => (
+                        <li key={rule.id} className="whitespace-pre-wrap">
+                          {rule.text}
+                          {typeof rule.rating === 'number' && rule.rating > 0 && (
+                            <span className="ml-2 text-xs text-accent inline-flex items-center">
+                              ({rule.rating}
+                              <Star className="w-3 h-3 ml-0.5 fill-accent text-accent" />)
+                            </span>
+                          )}
+                        </li>
                       ))}
                     </ul>
                   </div>
                 )}
                 {reflectResult.summary && (
-                  <div>
-                    <strong>AI Summary:</strong>
+                  <div className="mt-2">
+                    <strong>AI Reflection Summary:</strong>
                     <p className="whitespace-pre-wrap mt-1">{reflectResult.summary}</p>
                   </div>
                 )}
@@ -127,18 +136,29 @@ export default function ReframingSummary({ state, onDownload, onOpenInNewTab }: 
             </section>
           )}
           
-          {tryResult && tryResult.actions && tryResult.actions.length > 0 && (
+          {trySelectedActions && trySelectedActions.length > 0 && ( // Changed from tryResult
             <section>
-              <h3 className="flex items-center gap-2 text-xl font-semibold mb-2 text-accent-foreground"><Target className="w-5 h-5 text-accent"/>Suggested Actions</h3>
-              <div className="p-3 bg-secondary/20 text-secondary rounded-md"> {/* Changed background and text for better contrast */}
+              <h3 className="flex items-center gap-2 text-xl font-semibold mb-2 text-accent-foreground"><Target className="w-5 h-5 text-accent"/>Selected Actions to Try</h3>
+              <div className="p-3 bg-blue-100 text-blue-700 rounded-md"> {/* Adjusted background for better readability */}
                 <ul className="list-disc list-inside space-y-1">
-                  {tryResult.actions.map((action, idx) => (
-                    <li key={idx} className="whitespace-pre-wrap">{action}</li>
+                  {trySelectedActions.map((action, idx) => ( // Changed from tryResult.actions
+                    <li key={idx} className="whitespace-pre-wrap">
+                      {action.text} {action.isCustom && <span className="text-xs italic">(Custom)</span>}
+                    </li>
                   ))}
                 </ul>
               </div>
             </section>
           )}
+          {(!trySelectedActions || trySelectedActions.length === 0) && flipResult && (
+             <section>
+                <h3 className="flex items-center gap-2 text-xl font-semibold mb-2 text-accent-foreground"><Target className="w-5 h-5 text-accent"/>Selected Actions to Try</h3>
+                <div className="p-3 bg-muted/50 rounded-md">
+                    <p className="italic text-muted-foreground">No actions were selected or added.</p>
+                </div>
+            </section>
+          )}
+
 
           <div className="flex flex-col sm:flex-row gap-3 justify-center pt-6">
             <Button onClick={onDownload} variant="outline">
