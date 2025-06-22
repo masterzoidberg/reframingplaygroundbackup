@@ -1,32 +1,21 @@
 
 import type { CatchThoughtOutput } from "@/ai/flows/thought-catching";
-// No longer directly import CognitiveAnalysisOutput if its structure changes significantly,
-// instead, define it based on the new expected structure.
-// import type { CognitiveAnalysisOutput as OldCognitiveAnalysisOutput } from "@/ai/flows/cognitive-analysis";
 import type { ReframeThoughtOutput } from "@/ai/flows/thought-reframing";
-// Updated import for SuggestActionOutput
-import type { SuggestActionOutput as ActionSuggestionFlowOutput } from "@/ai/flows/action-suggestion";
+
+// Re-export types from their authoritative source files
+export type { SuggestActionOutput } from "@/ai/flows/action-suggestion";
+export type { CognitiveAnalysisOutput, CognitiveDistortionDetail } from "@/ai/flows/cognitive-analysis";
+
+// Import the types for use within this file
+import type { SuggestActionOutput } from "@/ai/flows/action-suggestion";
+import type { CognitiveAnalysisOutput } from "@/ai/flows/cognitive-analysis";
+
 
 export interface ReframingStep {
   id: number;
   name: string;
   icon: React.ElementType;
   description: string;
-}
-
-export interface CognitiveDistortionDetail {
-  name: string;
-  explanation: string;
-}
-
-export interface CognitiveAnalysisOutput {
-  summary: string;
-  distortions: CognitiveDistortionDetail[];
-}
-
-// Updated SuggestActionOutput to match the flow's new structure
-export interface SuggestActionOutput {
-  actions: string[];
 }
 
 export interface EditableBelief {

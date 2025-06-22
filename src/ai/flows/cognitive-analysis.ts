@@ -13,6 +13,7 @@ const CognitiveDistortionDetailSchema = z.object({
   name: z.string().describe("Name of the cognitive distortion, fallacy, or bias identified."),
   explanation: z.string().describe("Explanation of how it applies to the individual's thought.")
 });
+export type CognitiveDistortionDetail = z.infer<typeof CognitiveDistortionDetailSchema>;
 
 const CognitiveAnalysisOutputSchema = z.object({
   summary: z.string().describe("A brief overall summary or introductory sentence for the analysis."),
