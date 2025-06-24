@@ -399,18 +399,16 @@ export default function ReframingPage() {
   };
   
   useEffect(() => {
-    const { currentStep, isLoading, catchResult, reflectResult, analyzeResult, flipResult, tryResult } = state;
+    const { currentStep, isLoading, catchResult, reflectResult, analyzeResult } = state;
     if (isLoading || viewingSummary) return; 
 
     if (currentStep === 2 && catchResult && !reflectResult) {
       processAiForCurrentStep();
     } else if (currentStep === 3 && reflectResult && !analyzeResult) {
       processAiForCurrentStep();
-    } else if (currentStep === 5 && flipResult && !tryResult) { 
-      processAiForCurrentStep();
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [state.currentStep, state.isLoading, state.catchResult, state.reflectResult, state.analyzeResult, state.flipResult, state.tryResult, viewingSummary]);
+  }, [state.currentStep, state.isLoading, state.catchResult, state.reflectResult, state.analyzeResult, viewingSummary]);
 
   let navButtonText = "Next Step";
   let navButtonIcon = <ChevronRight className="ml-2 h-4 w-4" />;
